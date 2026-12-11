@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Land sourcing pipeline demo</title>
+<meta name="description" content="Working demo of a UK infill and backfill sourcing pipeline: LA export in, Searchland MCP checks, GPT-4o vision scoring, qualified leads out to a Monday.com board.">
+<meta property="og:title" content="Land sourcing pipeline, working demo">
+<meta property="og:description" content="LA export in, Searchland MCP checks, GPT-4o vision scoring, qualified leads out to Monday.com. A working demo on sample data.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#e4002b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='2' width='12' height='12' fill='none' stroke='%23e4002b' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f1f1f1);--grey:light-dark(#5f5f5f,#a3a3a3);
+--line:light-dark(#dcdcdc,#2c2c2c);--soft:light-dark(#f3f3f3,#181818);--red:light-dark(#e4002b,#ff3d5e);--on-red:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,4.6vw,52px);letter-spacing:-.01em}
+h2{font-size:clamp(28px,3.4vw,40px)}
+h3{font-size:18px;line-height:1.25}
+h4{font-size:15px;margin:0 0 8px}
+p{margin:0}
+a{color:inherit}
+img,canvas{max-width:100%;display:block}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));border-top:6px solid var(--ink)}
+.wrap{max-width:1240px;margin:0 auto}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding:0 max(5vw,16px)}
+.top .wrap{display:flex;align-items:center;gap:24px;min-height:56px}
+.mark{font-weight:800;font-stretch:112%;font-size:18px;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.mark i{width:14px;height:14px;border:3px solid var(--red);display:inline-block}
+.top nav{display:flex;gap:4px;margin-left:auto}
+.top nav a{text-decoration:none;padding:14px 10px;font-weight:600;font-size:15px;white-space:nowrap}
+.top nav a:hover{color:var(--red)}
+.top nav a[aria-current]{color:var(--red);box-shadow:inset 0 -3px 0 var(--red)}
+.top nav a.cta{background:var(--ink);color:var(--bg);margin-left:8px;padding:8px 14px;align-self:center}
+.top nav a.cta:hover{background:var(--red);color:var(--on-red)}
+.pre{font-size:14px;font-weight:600;color:var(--grey);margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.pre::before{content:"";width:28px;height:3px;background:var(--red);flex:none}
+.scan{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.scan b{position:absolute;left:0;right:0;top:-40%;height:40%;background:linear-gradient(to bottom,rgba(228,0,43,0),rgba(228,0,43,.18) 88%,rgba(228,0,43,0));border-bottom:2px solid #e4002b;animation:sweep 1.4s linear infinite}
+@keyframes sweep{to{transform:translateY(350%)}}
+.scan span{position:absolute;left:12px;bottom:12px;background:#111;color:#fff;font-size:13px;font-weight:600;padding:6px 10px 6px 26px}
+.scan span::before{content:"";position:absolute;left:10px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#e4002b;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.2}}
+.brief{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px;border-top:3px solid var(--ink)}
+.brief li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:3px 14px;padding:16px 0;border-bottom:1px solid var(--line);align-items:start}
+.brief li::before{content:"\2713";grid-row:1/3;width:24px;height:24px;display:grid;place-items:center;background:var(--red);color:#fff;font-weight:800;font-size:14px;margin-top:1px}
+.brief b{font-size:16px;line-height:1.3}
+.brief span{grid-column:2;font-size:15px;color:var(--grey)}
+.brief a{grid-column:3;grid-row:1;font-size:14px;font-weight:600;white-space:nowrap;color:var(--red);text-underline-offset:3px}
+.strip{margin:0 0 28px}
+.strip svg{display:block;width:100%;height:136px;overflow:visible}
+.strip circle{cursor:pointer;stroke:var(--bg);stroke-width:1.5}
+.strip text{font:600 12px Archivo,system-ui,sans-serif;fill:var(--grey)}
+.strip .tq{fill:var(--red)}.strip .tb{fill:var(--ink)}
+.strip figcaption{font-size:14px;color:var(--grey);margin-top:6px}
+.subh{font-size:clamp(22px,2.4vw,28px);margin:48px 0 16px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 44px}
+.kvt{font-size:15px}
+.kvt th{text-align:left;font-size:13px;font-weight:600;color:var(--grey);padding:6px 10px 6px 0;border-bottom:2px solid var(--ink)}
+.kvt td{padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
+.kvt td:first-child{font-weight:600}
+.kvt .ai{color:var(--red);font-weight:600}
+
+/* run */
+#run{border-top:0}
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 40px;align-items:end;margin-bottom:28px}
+.lede{font-size:17px;max-width:62ch;color:var(--grey)}
+.lede b{color:var(--ink);font-weight:600}
+.run{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:36px;align-items:start}
+.ctl{display:grid;gap:14px}
+.field{display:grid;gap:6px}
+.field>span,.lbl{font-size:14px;font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+select,input[type=number],input[type=search]{min-height:44px;font-size:16px;padding:0 10px;border:2px solid var(--ink);background:var(--bg);border-radius:0;width:100%}
+.file{display:flex;gap:10px;align-items:center;border:2px dashed var(--line);padding:10px 12px;font-size:14px}
+.file b{font-weight:600;overflow-wrap:anywhere}
+.chk{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--red);margin:0;flex:none}
+.stops{display:grid;gap:0;border-top:1px solid var(--line);padding-top:6px}
+.btn{min-height:44px;padding:0 18px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;font-size:16px;border-radius:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--red);border-color:var(--red);color:var(--on-red)}
+.btn:disabled{opacity:.55;cursor:progress}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.ghost:hover{border-color:var(--red);color:var(--red)}
+.btn.go{background:var(--red);border-color:var(--red);color:var(--on-red);width:100%;font-size:17px;min-height:52px}
+.btn.go:hover{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.sample{font-size:13px;color:var(--grey)}
+
+.fun{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}
+.fun li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:2px 12px;align-items:baseline}
+.fun b{font-size:30px;font-weight:800;font-stretch:112%;line-height:1;text-align:right;font-variant-numeric:tabular-nums}
+.fun span{font-size:14px;line-height:1.3}
+.fun i{grid-column:2;height:6px;background:var(--soft);display:block}
+.fun em{display:block;height:100%;background:var(--ink);width:0;transition:width .4s}
+.fun .hot b{color:var(--red)}.fun .hot em{background:var(--red)}
+.fun .mid em{background:var(--grey)}
+
+.steps{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;counter-reset:s}
+.steps li{font-size:13px;font-weight:600;padding:8px 8px 7px;border-top:4px solid var(--line);color:var(--grey);line-height:1.2}
+.steps li.done{border-color:var(--ink);color:var(--ink)}
+.steps li.on{border-color:var(--red);color:var(--red)}
+.shot{position:relative;background:#93a35e}
+#hero{width:100%;aspect-ratio:16/10}
+.inset{position:absolute;right:12px;bottom:12px;width:31%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.35);background:#cfe0ea}
+#heroSv{width:100%;aspect-ratio:4/3}
+.badge{position:absolute;left:12px;top:12px;display:flex;gap:8px;align-items:center;background:#fff;color:#111;padding:6px 10px 6px 8px;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.badge b{font-size:30px;font-weight:800;font-stretch:112%;line-height:1}
+.badge small{font-size:13px;font-weight:600;color:#555}
+.cap{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.cap div{display:grid}
+.cap b{font-size:18px;font-weight:700}
+.cap span{font-size:14px;color:var(--grey)}
+.cap nav{display:flex;gap:6px}
+.log{font:13px/1.55 ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;background:var(--soft);height:200px;overflow:auto;padding:10px 12px;margin-top:12px}
+.log div{white-space:pre-wrap;overflow-wrap:anywhere}
+.log span{color:var(--grey);margin-right:6px}
+.log .qualified{color:var(--red);font-weight:700}
+.log .rejected{color:var(--grey)}
+.log .end{font-weight:700}
+
+.pill{display:inline-block;padding:2px 9px;font-size:13px;font-weight:600;border-radius:99px;white-space:nowrap}
+.pill.q{background:var(--red);color:var(--on-red)}
+.pill.b{background:var(--ink);color:var(--bg)}
+.pill.r{background:var(--soft);color:var(--grey);border:1px solid var(--line)}
+.badge .pill.b{background:#111;color:#fff}.badge .pill.r{background:#eee;color:#555;border-color:#ddd}.badge .pill.q{background:#e4002b;color:#fff}
+
+/* review */
+.sh{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 40px;align-items:end;margin-bottom:24px}
+.sh p{color:var(--grey);max-width:62ch}
+.tools{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:16px 28px;align-items:end;margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:44px;padding:0 14px;border:2px solid var(--ink);background:transparent;font-weight:600;font-size:15px;cursor:pointer;border-radius:0}
+.seg button i{font-style:normal;color:var(--grey);margin-left:6px;font-variant-numeric:tabular-nums}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button[aria-pressed=true] i{color:inherit;opacity:.75}
+.rng{display:grid;gap:4px}
+.rng label{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.rng output{font-weight:800;color:var(--red)}
+.rng input{width:100%;accent-color:var(--red);height:32px}
+.find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.find select{width:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:22px}
+.card{display:grid;align-content:start;border:1px solid var(--line);background:var(--bg)}
+.card canvas{width:100%;aspect-ratio:4/3;background:#93a35e}
+.cb{padding:12px 14px 14px;display:grid;gap:6px}
+.cr{display:flex;align-items:center;gap:10px}
+.sc{font-size:34px;font-weight:800;font-stretch:112%;line-height:1;font-variant-numeric:tabular-nums}
+.sc.q{color:var(--red)}.sc.r{color:var(--grey)}
+.ov{font-size:13px;font-weight:600;border:1px solid var(--ink);padding:1px 7px}
+.meta{font-size:14px;color:var(--grey)}
+.sum{font-size:15px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cb .btn{justify-self:start;margin-top:4px}
+.empty,.note{color:var(--grey);grid-column:1/-1;padding:20px 0}
+
+/* board */
+.boardwrap{border:1px solid var(--line)}
+.bhead{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--soft)}
+.bhead b{font-size:18px}
+.bhead span{font-size:14px;color:var(--grey)}
+.grp{padding:14px 16px 6px}
+.gh{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.gh b{font-size:16px;font-weight:700}
+.gh b::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;background:var(--c,var(--ink))}
+.gh span{font-size:14px;color:var(--grey)}
+.g-new{--c:var(--red)}.g-border{--c:var(--grey)}.g-valid{--c:var(--ink)}.g-out{--c:#7a7a7a}.g-dead{--c:var(--line)}
+.gempty{font-size:14px;color:var(--grey);padding:0 0 10px 20px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+.bt{font-size:14px}
+.bt th{text-align:left;font-size:13px;font-weight:600;color:var(--grey);padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bt td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.bt td:first-child{min-width:200px}
+.bt small{display:block;color:var(--grey);font-size:13px}
+.lnk{background:none;border:0;padding:0;font-weight:600;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;min-height:32px}
+.lnk:hover{color:var(--red);text-decoration-color:currentColor}
+.sel{min-height:40px;font-size:15px;font-weight:600;padding:0 8px;border:0;width:auto;min-width:9.5em}
+.s-new{background:var(--soft)}
+.s-validated,.s-deed-ordered,.s-deed-received{background:var(--ink);color:var(--bg)}
+.s-letter-sent{background:var(--bg);box-shadow:inset 0 0 0 2px var(--ink)}
+.s-follow-up{background:var(--red);color:var(--on-red)}
+.s-dead{background:var(--soft);color:var(--grey);text-decoration:line-through}
+.files{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:13px;color:var(--grey)}
+.mini{width:52px;height:39px;background:#93a35e}
+.autos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:0;margin-top:28px;border-top:3px solid var(--ink)}
+.autos div{padding:14px 18px 14px 0;border-bottom:1px solid var(--line)}
+.autos b{display:block;font-size:15px;margin-bottom:4px}
+.autos p{font-size:15px;color:var(--grey)}
+.callout{margin-top:22px;font-size:16px;max-width:74ch}
+.callout b{color:var(--red)}
+
+/* build */
+.flow{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0}
+.flow li{position:relative;padding:16px 22px 16px 16px;border:2px solid var(--ink);margin-right:18px;background:var(--bg)}
+.flow li:not(:last-child)::after{content:"";position:absolute;right:-20px;top:50%;width:18px;height:2px;background:var(--ink)}
+.flow li:not(:last-child)::before{content:"";position:absolute;right:-21px;top:calc(50% - 5px);border:6px solid transparent;border-left:8px solid var(--ink);border-right:0}
+.flow li:last-child{margin-right:0}
+.flow li.hot{border-color:var(--red)}
+.flow b{display:block;font-size:16px;margin-bottom:4px}
+.flow span{font-size:14px;color:var(--grey);display:block;line-height:1.4}
+.around{margin-top:12px;padding:12px 16px;background:var(--soft);font-size:15px}
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 36px;margin:36px 0}
+.dec div{border-top:3px solid var(--ink);padding-top:10px}
+.dec b{display:block;font-size:17px;margin-bottom:4px}
+.dec p{color:var(--grey);font-size:15px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid var(--ink)}
+.tabs button{min-height:44px;padding:0 14px;border:0;background:transparent;font:600 15px ui-monospace,"Cascadia Mono",Consolas,monospace;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;flex-wrap:wrap}
+.ph span{font-size:15px;color:var(--grey)}
+.code{background:var(--soft);margin:0;padding:16px 18px;font:13px/1.6 ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;max-height:520px;overflow:auto}
+.code code{overflow-wrap:normal;white-space:pre}
+.code .c{color:var(--grey)}
+
+/* plan */
+.plan{display:grid;gap:0;border-top:3px solid var(--ink)}
+.ms{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr) 6ch;gap:8px 28px;padding:16px 0;border-bottom:1px solid var(--line);align-items:start}
+.ms h3{font-size:18px}
+.ms h3 small{display:block;font-size:14px;font-weight:600;color:var(--grey);font-stretch:100%;margin-top:4px}
+.ms p{font-size:15px;color:var(--grey)}
+.ms .p{font-size:24px;font-weight:800;font-stretch:112%;text-align:right}
+.gantt{grid-column:1/-1;height:8px;background:var(--soft);position:relative}
+.gantt i{position:absolute;top:0;bottom:0;background:var(--ink)}
+.tot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 28px;padding:18px 0;align-items:baseline}
+.tot b{font-size:clamp(36px,5vw,52px);font-weight:800;font-stretch:112%;color:var(--red);line-height:1}
+.tot span{font-size:17px}
+.need{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 48px;margin-top:36px}
+.need ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}
+.need li{font-size:15px}
+.bye{margin-top:40px;padding:24px;background:var(--ink);color:var(--bg);display:flex;gap:16px 28px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.bye p{font-size:18px;max-width:60ch}
+.bye .btn{background:var(--red);border-color:var(--red);color:#fff}
+footer{padding:22px max(5vw,16px) 40px;font-size:13px;color:var(--grey);border-top:1px solid var(--line)}
+
+/* dialog */
+dialog{border:0;padding:0;width:min(1120px,calc(100% - 24px));max-height:calc(100% - 24px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(0,0,0,.62)}
+.dh{display:flex;gap:12px;justify-content:space-between;align-items:start;padding:18px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.dh h3{font-size:22px}
+.imgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;padding:16px 20px 0}
+.imgs figure{margin:0}
+.imgs canvas{width:100%;aspect-ratio:4/3;background:#93a35e}
+.imgs figcaption{font-size:13px;color:var(--grey);padding-top:6px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:24px;padding:18px 20px 22px}
+.dgrid ul{margin:0;padding-left:18px;font-size:15px;display:grid;gap:4px}
+.dbig{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.dbig b{font-size:52px;font-weight:800;font-stretch:112%;line-height:1}
+.dbig b.q{color:var(--red)}
+.dsum{font-size:15px;margin-bottom:14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.kv{font-size:14px}
+.kv td{padding:6px 0;border-bottom:1px solid var(--line)}
+.kv td+td{text-align:right;font-weight:600;padding-left:12px}
+.kv .flag{color:var(--red)}
+.json{background:var(--soft);margin:0;padding:12px;font:13px/1.5 ui-monospace,Consolas,monospace;max-height:340px;overflow:auto;white-space:pre}
+
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,calc(100% + 40px));background:var(--ink);color:var(--bg);padding:12px 18px;font-size:15px;font-weight:600;max-width:calc(100% - 32px);z-index:50;box-shadow:0 8px 30px rgba(0,0,0,.3);transition:transform .25s,visibility .25s;visibility:hidden}
+#toast.on{transform:translate(-50%,0);visibility:visible}
+
+@media (max-width:1000px){
+ .flow{grid-template-columns:minmax(0,1fr);gap:18px}
+ .flow li{margin-right:0}
+ .flow li:not(:last-child)::after{right:auto;left:50%;top:auto;bottom:-20px;width:2px;height:18px}
+ .flow li:not(:last-child)::before{right:auto;left:calc(50% - 5px);top:auto;bottom:-21px;border:6px solid transparent;border-top:8px solid var(--ink);border-bottom:0}
+ .tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .tools .seg{grid-column:1/-1}
+}
+@media (max-width:900px){
+ .run{grid-template-columns:minmax(0,1fr)}
+ .stage{order:-1}
+ .head,.sh{grid-template-columns:minmax(0,1fr)}
+ .top nav a{padding:14px 7px;font-size:14px}
+}
+@media (max-width:700px){
+ .top nav{display:none}
+ .brief,.cols{grid-template-columns:minmax(0,1fr)}
+ .brief li{grid-template-columns:24px minmax(0,1fr)}
+ .brief a{grid-column:2;grid-row:auto}
+ .need{grid-template-columns:minmax(0,1fr)}
+ .ms{grid-template-columns:minmax(0,1fr) auto}
+ .ms p{grid-column:1/-1;grid-row:2}
+ .tools{grid-template-columns:minmax(0,1fr)}
+ .steps li{font-size:12px;padding:6px 4px}
+ .inset{width:40%;right:8px;bottom:8px}
+ .badge b{font-size:24px}
+ .badge small{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.scan b,.scan span::before{animation:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--grey);font-size:13px}.stack td:empty{display:none}.bt td:first-child{min-width:0}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="top">
+ <div class="wrap">
+  <div class="mark"><i></i>Plot pipeline</div>
+  <nav class="scroll" aria-label="Sections">
+   <a href="#run">Demo</a><a href="#brief">Your brief</a><a href="#review">Review</a><a href="#board">Monday board</a><a href="#build">How it's built</a><a class="cta" href="#plan">Plan and price</a>
+  </nav>
+ </div>
+</header>
+
+<main>
+<section class="band" id="run">
+ <div class="wrap">
+  <p class="pre">Prepared for your land sourcing brief · December 2026</p>
+  <div class="head">
+   <h1>Land sourcing pipeline, working demo</h1>
+   <p class="lede">Hi, thanks for the detailed brief. Rather than only describe how I'd build it, I made this working demo. It filters an LA export, <b>checks constraints and pulls boundary imagery through Searchland's MCP server</b>, has <b>GPT-4o score each site from three images</b>, and puts the good ones on your <b>Monday.com board</b>. A sample run plays when the page opens; press Run any time to watch it again.</p>
+  </div>
+
+  <div class="run">
+   <aside class="ctl" aria-label="Run settings">
+    <label class="field"><span>Local Authority</span>
+     <select id="la">
+      <option value="sevenoaks">Sevenoaks</option>
+      <option value="guildford">Guildford</option>
+      <option value="stalbans">St Albans</option>
+     </select>
+    </label>
+    <div class="file"><b id="file">sevenoaks_export_dec26.csv</b></div>
+    <div class="two">
+     <label class="field"><span>Min plot (m²)</span><input id="minArea" type="number" min="100" step="50" value="600"></label>
+     <label class="field"><span>Max footprint (%)</span><input id="maxFp" type="number" min="1" max="100" step="1" value="20"></label>
+    </div>
+    <div class="stops">
+     <span class="lbl">Hard stops, checked before any imagery</span>
+     <label class="chk"><input type="checkbox" id="hGB" checked>Green Belt</label>
+     <label class="chk"><input type="checkbox" id="hFZ" checked>Flood zone 3</label>
+     <label class="chk"><input type="checkbox" id="hLB" checked>Listed building</label>
+    </div>
+    <button class="btn go" id="go" type="button">Run pipeline</button>
+    <p class="sample">Sample data: addresses, title numbers and results are made up, and the drawings stand in for Searchland's imagery.</p>
+
+    <ol class="fun" aria-label="Run funnel">
+     <li><b id="f-rows">–</b><span>Rows in the export</span><i><em id="fb-rows"></em></i></li>
+     <li><b id="f-valid">–</b><span>Valid title and UPRN, de-duplicated</span><i><em id="fb-valid"></em></i></li>
+     <li><b id="f-size">–</b><span id="fl-size">Plot ≥ 600 m², footprint under 20%</span><i><em id="fb-size"></em></i></li>
+     <li><b id="f-clear">–</b><span>Clear of hard stops, sent to vision</span><i><em id="fb-clear"></em></i></li>
+     <li class="hot"><b id="f-q">–</b><span>Qualified</span><i><em id="fb-q"></em></i></li>
+     <li class="mid"><b id="f-b">–</b><span>Borderline, for a quick look</span><i><em id="fb-b"></em></i></li>
+     <li><b id="f-mon">–</b><span>Items on the Monday board</span><i><em id="fb-mon"></em></i></li>
+    </ol>
+   </aside>
+
+   <div class="stage">
+    <ol class="steps" id="steps"><li>Export</li><li>Pre-filter</li><li>Searchland MCP</li><li>GPT-4o vision</li><li>Monday.com</li></ol>
+    <div class="shot">
+     <canvas id="hero" aria-label="Aerial view of the current site with its title boundary"></canvas>
+     <div class="scan" id="scan" hidden><b></b><span>GPT-4o reading 3 images</span></div>
+     <div class="badge" id="badge"><b id="hbScore">–</b><span class="pill q" id="hbVer">Qualified</span><small id="hbType"></small></div>
+     <div class="inset"><canvas id="heroSv" aria-label="Street view of the frontage"></canvas></div>
+    </div>
+    <div class="cap">
+     <div><b id="hAddr">Loading sample run</b><span id="hMeta"></span></div>
+     <nav aria-label="Browse sites"><button class="btn ghost" id="hPrev" type="button" aria-label="Previous site">‹</button><button class="btn ghost" id="hNext" type="button" aria-label="Next site">›</button><button class="btn ghost open" id="hOpen" type="button">Open site</button></nav>
+    </div>
+    <div class="log" id="log" role="log" aria-live="polite"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="brief">
+ <div class="wrap">
+  <div class="sh">
+   <h2>Your brief, covered</h2>
+   <p>Everything you asked for, and where to see it working on this page.</p>
+  </div>
+  <ul class="brief">
+   <li><b>LA by LA processing of pre-filtered exports</b><span>Pick the council, load its export and re-run any time. Plot size and footprint rules are yours to set.</span><a href="#run">See the run</a></li>
+   <li><b>Infill, backfill and large plots under 20% footprint</b><span>Footprint ratio comes from the title polygons, and the model sorts each site into one of the three types or not viable.</span><a href="#review">See the sites</a></li>
+   <li><b>Searchland MCP for imagery and constraint checks</b><span>A Python client on the official MCP SDK: constraints first, then boundary-overlaid aerial and Street View images.</span><a href="#build">See the code</a></li>
+   <li><b>GPT-4o Vision with Structured Outputs</b><span>Three images per site, a strict JSON schema, and calibration on sites you've already judged.</span><a href="#review">See the output</a></li>
+   <li><b>Development potential and vehicle access</b><span>Every site gets a score, an access rating with gap width, a developable area and its risks.</span><a href="#review">Open a site</a></li>
+   <li><b>Custom Monday.com board, file uploads and reminders</b><span>A board template with groups and typed columns, images on every item, follow-up dates and reminders.</span><a href="#board">See the board</a></li>
+   <li><b>Searchland deed purchase and mailing sync, Zapier ready</b><span>Status changes fire webhooks, and deed and letter status flow back onto the item.</span><a href="#board">Try a status</a></li>
+   <li><b>Streamlit UI, Docker, private GitHub, your own keys</b><span>One docker compose command, keys in a .env file, and the repo private under your account.</span><a href="#build">See the setup</a></li>
+  </ul>
+ </div>
+</section>
+
+<section class="band" id="review">
+ <div class="wrap">
+  <div class="sh">
+   <h2>Review what the model scored</h2>
+   <p>GPT-4o gives each site a 0 to 100 score, a site type, an access rating and its reasons as strict JSON. Your thresholds turn scores into verdicts, so you can tighten or loosen without paying for a re-run. Open any site to see its three images and approve or reject it yourself.</p>
+  </div>
+  <div class="tools">
+   <div class="seg" id="vf" role="group" aria-label="Filter by verdict">
+    <button type="button" data-f="all" aria-pressed="true">All<i>0</i></button>
+    <button type="button" data-f="qualified" aria-pressed="false">Qualified<i>0</i></button>
+    <button type="button" data-f="borderline" aria-pressed="false">Borderline<i>0</i></button>
+    <button type="button" data-f="rejected" aria-pressed="false">Rejected<i>0</i></button>
+   </div>
+   <div class="rng"><label for="q">Qualify at <output id="qv">70</output></label><input type="range" id="q" min="50" max="95" value="70"></div>
+   <div class="rng"><label for="b">Borderline from <output id="bv">50</output></label><input type="range" id="b" min="20" max="90" value="50"></div>
+   <div class="find" style="grid-column:1/-1">
+    <input type="search" id="qs" placeholder="Search address or title number" aria-label="Search sites">
+    <select id="sort" aria-label="Sort sites"><option value="score">Highest score</option><option value="area">Largest plot</option><option value="fp">Lowest footprint</option></select>
+   </div>
+  </div>
+  <figure class="strip"><svg id="strip" role="img" aria-label="Every scored site against your two cut-offs"></svg><figcaption>Every scored site on one line. Move the sliders to shift the cut-offs, or click a dot to open that site.</figcaption></figure>
+  <div class="cards" id="cards"></div>
+ </div>
+</section>
+
+<section class="band" id="board">
+ <div class="wrap">
+  <div class="sh">
+   <h2>Leads land on your Monday.com board</h2>
+   <p>Each qualified site becomes an item with its three images, the model's summary, and a follow-up date. Borderline ones go to their own group. Change a status below to see what the sync does when you validate a site, send a letter or chase a follow-up.</p>
+  </div>
+  <div class="boardwrap">
+   <div class="bhead"><b id="bname">Sevenoaks · Land leads</b><span id="bcount"></span></div>
+   <div id="boardEl"></div>
+  </div>
+  <div class="autos">
+   <div><b>Status set to Validated</b><p>Monday fires a webhook. The hook service passes it to Zapier, which orders the title register and plan through Searchland.</p></div>
+   <div><b>Deed comes back</b><p>The sync job attaches it to the item, sets Deed received and puts a letter date on the item.</p></div>
+   <div><b>Letter sent</b><p>Mailing is logged on the item and the next follow-up is set 21 days out.</p></div>
+   <div><b>Follow-up date arrives</b><p>The lead owner gets a Monday notification, and overdue items go into a morning digest.</p></div>
+  </div>
+  <h3 class="subh">Board columns, and who fills them</h3>
+  <div class="cols">
+   <div class="tw"><table class="kvt stack"><thead><tr><th>Column</th><th>Monday type</th><th>Filled by</th></tr></thead><tbody>
+    <tr><td>Site address</td><td>Item name</td><td>Pipeline</td></tr>
+    <tr><td>Title number</td><td>Text</td><td>Pipeline</td></tr>
+    <tr><td>Local Authority</td><td>Dropdown</td><td>Pipeline</td></tr>
+    <tr><td>Score</td><td>Numbers</td><td class="ai">GPT-4o</td></tr>
+    <tr><td>Site type</td><td>Status</td><td class="ai">GPT-4o</td></tr>
+    <tr><td>Access</td><td>Status</td><td class="ai">GPT-4o</td></tr>
+    <tr><td>Summary and risks</td><td>Long text</td><td class="ai">GPT-4o</td></tr>
+   </tbody></table></div>
+   <div class="tw"><table class="kvt stack"><thead><tr><th>Column</th><th>Monday type</th><th>Filled by</th></tr></thead><tbody>
+    <tr><td>Images</td><td>Files</td><td>Searchland, via the pipeline</td></tr>
+    <tr><td>Status</td><td>Status</td><td>You, plus the sync</td></tr>
+    <tr><td>Deed</td><td>Status</td><td>Searchland sync</td></tr>
+    <tr><td>Mailing</td><td>Text</td><td>Searchland sync</td></tr>
+    <tr><td>Next follow-up</td><td>Date</td><td>Pipeline and reminders</td></tr>
+    <tr><td>Lead owner</td><td>People</td><td>You</td></tr>
+    <tr><td>Searchland link</td><td>Link</td><td>Pipeline</td></tr>
+   </tbody></table></div>
+  </div>
+  <p class="callout"><b>One thing worth knowing:</b> Monday's API can't create automation recipes. So I'd ship the board as a template with the date reminders already set up, and the Python side handles everything else over GraphQL.</p>
+ </div>
+</section>
+
+<section class="band" id="build">
+ <div class="wrap">
+  <div class="sh">
+   <h2>How it's built</h2>
+   <p>Plain Python you own, in a private GitHub repo, started with one docker compose command and your own keys in a .env file. The screens above become a Streamlit app with the same three views: run, review and board sync.</p>
+  </div>
+  <ol class="flow">
+   <li><b>LA export</b><span>CSV or XLSX per Local Authority. pandas, with geopandas for title polygons.</span></li>
+   <li><b>Pre-filter</b><span>Plot area and footprint ratio from the polygons with shapely. De-dupe on UPRN and title number.</span></li>
+   <li class="hot"><b>Searchland MCP</b><span>Official mcp SDK client. Constraints first, then boundary-overlaid aerial and Street View images.</span></li>
+   <li class="hot"><b>GPT-4o Vision</b><span>Three images plus the facts in, strict JSON out through Structured Outputs.</span></li>
+   <li><b>Monday.com</b><span>GraphQL items, file uploads and status sync. Webhooks to and from Zapier.</span></li>
+  </ol>
+  <p class="around">Around it: a Streamlit UI, a SQLite cache keyed by title number with run history, a log of cost per run, and a small webhook service, all in Docker.</p>
+
+  <div class="dec">
+   <div><b>Constraints before imagery</b><p>Hard stops are cheap checks, so images and vision tokens only go on sites that could get permission. In Sevenoaks that removes most candidates before any spend.</p></div>
+   <div><b>The model scores, your thresholds decide</b><p>Verdicts come from the sliders in the UI, so a stricter cut-off doesn't need a re-run.</p></div>
+   <div><b>Strict JSON schema</b><p>Every answer parses into the same fields, with nothing to dig out of free text. Bad answers fail loudly and get retried.</p></div>
+   <div><b>Calibrated on your own calls</b><p>You send 20 to 30 sites you've already judged. I tune the prompt, few-shot examples and thresholds until the model agrees with you, then keep that set as a regression test for any prompt or model change.</p></div>
+   <div><b>Cached by title number</b><p>Re-running an LA only calls Searchland and OpenAI for new or changed titles. Old results stay in place.</p></div>
+   <div><b>Cost you can see</b><p>Tokens and spend are logged per run. With three high-detail images and a few calibration examples, GPT-4o comes to roughly 2p a site at current list prices.</p></div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Code samples">
+   <button type="button" role="tab" id="t-sl" aria-controls="p-sl" aria-selected="true">searchland.py</button>
+   <button type="button" role="tab" id="t-vi" aria-controls="p-vi" aria-selected="false">vision.py</button>
+   <button type="button" role="tab" id="t-mo" aria-controls="p-mo" aria-selected="false">monday.py</button>
+   <button type="button" role="tab" id="t-ho" aria-controls="p-ho" aria-selected="false">hooks.py</button>
+   <button type="button" role="tab" id="t-dc" aria-controls="p-dc" aria-selected="false">docker + repo</button>
+  </div>
+
+  <div class="panel" id="p-sl" role="tabpanel" aria-labelledby="t-sl">
+   <div class="ph"><span>MCP client: open a session, constraints first, then boundary imagery</span><button class="btn ghost copy" type="button">Copy</button></div>
+<pre class="code"><code>import asyncio, json
+from contextlib import asynccontextmanager
+
+from mcp import ClientSession
+from mcp.client.streamable_http import streamablehttp_client
+
+from .config import settings
+from . import store
+
+# real tool names get mapped once from list_tools() and kept in config
+TOOLS = settings.searchland_tools  # {"constraints": "...", "imagery": "..."}
+VIEWS = ("aerial_close", "aerial_context", "street")
+
+
+@asynccontextmanager
+async def searchland():
+    headers = {"Authorization": f"Bearer {settings.searchland_key}"}
+    async with streamablehttp_client(settings.searchland_mcp_url, headers=headers) as (read, write, _):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            yield session
+
+
+async def _call(session, name, args):
+    for attempt in range(4):
+        try:
+            res = await session.call_tool(TOOLS[name], args)
+            if res.isError:
+                raise RuntimeError(res.content[0].text)
+            return res
+        except Exception:
+            if attempt == 3:
+                raise
+            await asyncio.sleep(2 ** attempt)
+
+
+async def constraints(session, title_no):
+    if hit := store.get("constraints", title_no):
+        return hit
+    res = await _call(session, "constraints", {"title_number": title_no})
+    data = res.structuredContent or json.loads(res.content[0].text)
+    store.put("constraints", title_no, data)
+    return data
+
+
+async def imagery(session, title_no):
+    # boundary overlaid images, base64 png
+    out = {}
+    for view in VIEWS:
+        res = await _call(session, "imagery", {"title_number": title_no, "view": view, "boundary": True})
+        out[view] = next(c.data for c in res.content if c.type == "image")
+    return out
+</code></pre>
+  </div>
+
+  <div class="panel" id="p-vi" role="tabpanel" aria-labelledby="t-vi" hidden>
+   <div class="ph"><span>GPT-4o vision: three images plus facts in, a typed result out</span><button class="btn ghost copy" type="button">Copy</button></div>
+<pre class="code"><code>from typing import Literal
+
+from openai import OpenAI
+from pydantic import BaseModel, Field
+
+from .config import settings
+from .prompts import SYSTEM, calibration_examples
+
+client = OpenAI(api_key=settings.openai_key)
+
+
+class Access(BaseModel):
+    rating: Literal["good", "possible", "poor", "none"]
+    route: str = Field(description="where a vehicle gets in, e.g. side gap left of house")
+    est_width_m: float | None
+    confidence: float
+
+
+class SiteScore(BaseModel):
+    site_type: Literal["infill", "backfill", "large_plot", "not_viable"]
+    potential: int = Field(description="0-100 development potential")
+    access: Access
+    developable_area_m2: int | None
+    units_estimate: int
+    risks: list[str]
+    summary: str
+
+
+def _img(b64):
+    return {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}", "detail": "high"}}
+
+
+def score_site(site, images, checks):
+    facts = (
+        f"Title {site.title_no}, {site.address}. Plot {site.area_m2} m2, "
+        f"footprint {site.footprint_pct}%. Searchland checks: {checks}. "
+        "Images: 1 aerial close with red title boundary, 2 aerial context, 3 street view."
+    )
+    user = [{"type": "text", "text": facts}] + [_img(b) for b in images.values()]
+    resp = client.chat.completions.parse(
+        model=settings.vision_model,  # gpt-4o
+        temperature=0,
+        response_format=SiteScore,
+        messages=[
+            {"role": "system", "content": SYSTEM},
+            *calibration_examples(),  # your labelled sites, as image + answer pairs
+            {"role": "user", "content": user},
+        ],
+    )
+    return resp.choices[0].message.parsed, resp.usage
+</code></pre>
+  </div>
+
+  <div class="panel" id="p-mo" role="tabpanel" aria-labelledby="t-mo" hidden>
+   <div class="ph"><span>Monday.com: create the item, then attach the images</span><button class="btn ghost copy" type="button">Copy</button></div>
+<pre class="code"><code>import json
+from datetime import date, timedelta
+
+import requests
+
+from .config import settings
+
+API = "https://api.monday.com/v2"
+HEAD = {"Authorization": settings.monday_token}
+
+CREATE = """
+mutation ($board: ID!, $group: String!, $name: String!, $cols: JSON!) {
+  create_item(board_id: $board, group_id: $group, item_name: $name,
+              column_values: $cols, create_labels_if_missing: true) { id }
+}"""
+
+
+def gql(query, **variables):
+    r = requests.post(API, json={"query": query, "variables": variables}, headers=HEAD, timeout=30)
+    r.raise_for_status()
+    body = r.json()
+    if body.get("errors"):
+        raise RuntimeError(body["errors"])
+    return body["data"]
+
+
+def push_lead(site, score, group, images):
+    cols = {
+        "title_no": site.title_no,
+        "la": site.la,
+        "score": str(score.potential),
+        "site_type": {"label": score.site_type},
+        "access": {"label": score.access.rating},
+        "status": {"label": "New"},
+        "follow_up": {"date": (date.today() + timedelta(days=3)).isoformat()},
+        "ai_summary": {"text": score.summary},
+    }
+    item = gql(CREATE, board=settings.board_id, group=group,
+               name=site.address, cols=json.dumps(cols))["create_item"]["id"]
+    for name, png in images.items():
+        add_file(item, "files", f"{site.title_no}_{name}.png", png)
+    return item
+
+
+def add_file(item_id, column_id, filename, data):
+    # files go to /v2/file as multipart, the json endpoint won't take them
+    q = ('mutation ($file: File!) { add_file_to_column(item_id: %s, column_id: "%s", file: $file) { id } }'
+         % (item_id, column_id))
+    r = requests.post(API + "/file", headers=HEAD, timeout=60,
+                      data={"query": q, "map": json.dumps({"image": "variables.file"})},
+                      files={"image": (filename, data, "image/png")})
+    r.raise_for_status()
+</code></pre>
+  </div>
+
+  <div class="panel" id="p-ho" role="tabpanel" aria-labelledby="t-ho" hidden>
+   <div class="ph"><span>Webhook service: Monday status change to Zapier</span><button class="btn ghost copy" type="button">Copy</button></div>
+<pre class="code"><code>import httpx
+from fastapi import FastAPI, Request
+
+from .config import settings
+from . import monday
+
+api = FastAPI()
+
+
+@api.post("/monday")
+async def monday_event(req: Request):
+    body = await req.json()
+    if "challenge" in body:  # monday checks the url once with this
+        return body
+    ev = body["event"]
+    if ev.get("columnId") == "status" and ev["value"]["label"]["text"] == "Validated":
+        async with httpx.AsyncClient(timeout=20) as http:
+            await http.post(settings.zapier_hook_url, json={
+                "item_id": ev["pulseId"],
+                "title_no": monday.title_for(ev["pulseId"]),
+                "action": "order_deed",
+            })
+    return {"ok": True}
+</code></pre>
+  </div>
+
+  <div class="panel" id="p-dc" role="tabpanel" aria-labelledby="t-dc" hidden>
+   <div class="ph"><span>One command to run it, your keys stay in .env</span><button class="btn ghost copy" type="button">Copy</button></div>
+<pre class="code"><code># docker-compose.yml
+services:
+  app:
+    build: .
+    command: streamlit run app/ui.py --server.port 8501 --server.address 0.0.0.0
+    ports: ["8501:8501"]
+    env_file: .env
+    volumes: ["./data:/app/data"]
+  hooks:
+    build: .
+    command: uvicorn app.hooks:api --host 0.0.0.0 --port 8000
+    ports: ["8000:8000"]
+    env_file: .env
+    volumes: ["./data:/app/data"]
+
+# .env.example
+OPENAI_API_KEY=
+VISION_MODEL=gpt-4o
+SEARCHLAND_MCP_URL=
+SEARCHLAND_API_KEY=
+MONDAY_TOKEN=
+MONDAY_BOARD_ID=
+ZAPIER_HOOK_URL=
+
+# repo layout
+app/
+  ui.py          streamlit: run, review, board sync
+  pipeline.py    one LA run, start to finish
+  prefilter.py   load export, de-dupe, plot and footprint rules
+  searchland.py  mcp client and tool map
+  vision.py      prompt, schema, calibration examples
+  monday.py      board schema, items, files, status sync
+  hooks.py       webhook endpoint for monday and zapier
+  store.py       sqlite cache and run history
+calibration/     your labelled sites and expected verdicts
+tests/
+Dockerfile
+docker-compose.yml
+README.md
+</code></pre>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="risks">
+ <div class="wrap">
+  <div class="sh">
+   <h2>Things I've already planned for</h2>
+   <p>The parts of a build like this that usually go wrong, and what I do about each one from day one.</p>
+  </div>
+  <div class="dec" style="margin-top:0">
+   <div><b>A tool Searchland's MCP doesn't expose</b><p>If something I need, such as Street View, isn't available over MCP, I fall back to Searchland's API or Google's Street View Static API with your key. The pipeline talks to one interface, so that's a config change, not a rewrite.</p></div>
+   <div><b>The model misreading a site</b><p>GPT-4o can mistake a hedge for a drive or miss a shed. Calibration plus the borderline group means you only look at the unsure ones, and your overrides feed the next calibration round.</p></div>
+   <div><b>API limits on big councils</b><p>Monday has a per-minute complexity budget, and OpenAI and Searchland have rate limits. Calls are batched, retried with backoff and resumable, so a large LA never stops halfway.</p></div>
+   <div><b>Spend creeping up</b><p>A budget cap per run in the settings. The run pauses and tells you before it would go over, and the cache means you never pay twice for the same title.</p></div>
+   <div><b>Your keys and data</b><p>Keys live in your .env file and never touch the repo. The repo is private under your GitHub account, and everything runs on your machine or your own server.</p></div>
+   <div><b>Handover</b><p>A README written for a non-developer: how to add a council, change a threshold, re-calibrate, and what to do when an API changes.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="plan">
+ <div class="wrap">
+  <div class="sh">
+   <h2>Plan and fixed price</h2>
+   <p>Five milestones, about three weeks from kick-off. Each one ends with a short screen recording or call showing it running on your own data, and you only release a milestone when you're happy with it.</p>
+  </div>
+  <div class="plan">
+   <div class="ms"><h3>1. Setup, ingest and pre-filter<small>Days 1 to 2</small></h3><p>Private repo, Docker, .env for your keys, LA export loader, de-dupe, plot area and footprint ratio from the title polygons, run cache.</p><span class="p">£200</span><div class="gantt"><i style="left:0;width:13.3%"></i></div></div>
+   <div class="ms"><h3>2. Searchland MCP client<small>Days 3 to 6</small></h3><p>MCP session, tool map from list_tools(), constraints first, then boundary-overlaid aerial and Street View images. Retries, rate limits, and caching so re-runs cost nothing.</p><span class="p">£250</span><div class="gantt"><i style="left:13.3%;width:26.7%"></i></div></div>
+   <div class="ms"><h3>3. GPT-4o vision scoring<small>Days 7 to 9</small></h3><p>Multi-image prompt, strict JSON schema, calibration on the sites you've already judged, thresholds you can tune, and a cost log per run.</p><span class="p">£250</span><div class="gantt"><i style="left:40%;width:20%"></i></div></div>
+   <div class="ms"><h3>4. Monday.com board and sync<small>Days 10 to 13</small></h3><p>Board template with groups and columns, items with images, deed and mailing status sync, follow-up dates and reminders, and a webhook endpoint ready for Zapier.</p><span class="p">£250</span><div class="gantt"><i style="left:60%;width:26.7%"></i></div></div>
+   <div class="ms"><h3>5. Streamlit UI and handover<small>Days 14 to 15</small></h3><p>Run, review and override screens, docker compose up, a README, a walkthrough call, and two weeks of fixes after delivery.</p><span class="p">£150</span><div class="gantt"><i style="left:86.7%;width:13.3%"></i></div></div>
+  </div>
+  <div class="tot"><span>Fixed price for all five milestones, about 15 working days</span><b>£1,100</b></div>
+
+  <div class="need">
+   <div><h3>What I'll need from you</h3>
+    <ul>
+     <li>Searchland account with MCP access (server URL and key)</li>
+     <li>OpenAI API key</li>
+     <li>Monday.com API token and the workspace for the board</li>
+     <li>One real LA export to build against</li>
+     <li>20 to 30 sites you've already judged, good and bad, for calibration</li>
+     <li>Your spec document, so the board columns match how you work</li>
+    </ul>
+   </div>
+   <div><h3>What you get</h3>
+    <ul>
+     <li>Private GitHub repo with all the code, yours to keep</li>
+     <li>Docker setup that runs on your machine or a small server</li>
+     <li>Streamlit UI for runs, review and overrides</li>
+     <li>Monday board template with groups, columns and reminders</li>
+     <li>README covering setup, adding an LA and re-calibrating</li>
+     <li>A walkthrough call and two weeks of fixes</li>
+    </ul>
+   </div>
+  </div>
+
+  <div class="bye">
+   <p>Thanks for taking the time to look through this. I'd really enjoy building the real thing with you. Happy to walk through the demo on a call and shape every part of it around your spec.</p>
+   <a class="btn" href="#run">Back to the demo</a>
+  </div>
+ </div>
+</section>
+</main>
+
+<footer>Questions about anything here? Just ask in the project chat. Demo only. Every address, title number, score and image on this page is a made-up sample. No API keys are used here, and the drawings stand in for Searchland's aerial and Street View imagery.</footer>
+
+<dialog id="dlg" aria-label="Site details"><div id="dlgBody"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const hash=s=>{let h=2166136261;for(const ch of String(s))h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt=n=>Math.round(n).toLocaleString('en-GB');
+const pad=n=>String(n).padStart(2,'0');
+const clock=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())};
+const today=()=>{const d=new Date();d.setHours(12,0,0,0);return d};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const dshort=d=>d?d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'';
+
+const LAS={
+ sevenoaks:{name:'Sevenoaks',seed:54,pre:'K',rows:412,gb:.62,nl:'Kent Downs National Landscape',nlp:.25,towns:['Otford','Kemsing','Edenbridge','Westerham','Sevenoaks Weald','Leigh','Hextable','Halstead']},
+ guildford:{name:'Guildford',seed:160,pre:'SY',rows:538,gb:.55,nl:'Surrey Hills National Landscape',nlp:.3,towns:['Send','Ripley','Shere','Worplesdon','Normandy','Ash','Shalford','Effingham']},
+ stalbans:{name:'St Albans',seed:56,pre:'HD',rows:367,gb:.5,nl:'',nlp:0,towns:['Harpenden','Redbourn','Wheathampstead','London Colney','Park Street','Sandridge','Bricket Wood','Colney Heath']}
+};
+const STREETS=['Oakfield Lane','Church Road','Station Road','Mill Lane','The Avenue','Pilgrims Way','Hillside Road','Orchard Close','Bourne Lane','Chestnut Walk','Long Barn Road','Westway','Rectory Lane','Meadow Rise','Copse Hill','Beech Grove'];
+const NAMES=['Rosemary Cottage','The Laurels','Field View','Hollybank','Little Orchard','Wren House','Kingsmead','Pine Lodge'];
+const TYPE={large:'Large plot',infill:'Infill',backfill:'Backfill',none:'Not viable'};
+const VLAB={qualified:'Qualified',borderline:'Borderline',rejected:'Rejected'};
+const ACC={good:'Good',possible:'Possible',poor:'Poor',none:'None'};
+const STATUSES=['New','Validated','Deed ordered','Deed received','Letter sent','Follow up','Dead'];
+const GROUPS=[['new','New leads, to validate'],['border','Borderline, quick look'],['valid','Validated, deeds'],['out','Outreach'],['dead','Not pursuing']];
+const ROOFS=['#8a5444','#7b4a3d','#6c7075','#9a8f86','#5e6266','#a0624c','#83786f'];
+const LAWNS=['#6f8f45','#789a4c','#678840','#7f9d52','#6a8a48','#738f4a'];
+const BRICK=['#a8634a','#b5735a','#cbbfa6','#d9d2c2','#9c5b45','#c48a6a'];
+
+const st={la:'sevenoaks',minArea:600,maxFp:20,hGB:true,hFZ:true,hLB:true,q:70,b:50,filter:'all',sort:'score',query:''};
+try{Object.assign(st,JSON.parse(localStorage.getItem('plotpipe')||'{}'))}catch(e){}
+if(!LAS[st.la])st.la='sevenoaks';
+st.query='';
+const save=()=>{try{localStorage.setItem('plotpipe',JSON.stringify(st))}catch(e){}};
+let sites=[],res=null,idx={},heroSite=null,running=false;
+const cache={};
+const byT=t=>idx[t];
+
+/* ---------- sample data ---------- */
+function genExport(key){
+ if(cache[key])return cache[key];
+ const L=LAS[key],r=mulberry(hash(key)+L.seed),rows=[];
+ const pick=a=>a[r()*a.length|0];
+ const nrm=()=>{let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(6.283185*v)};
+ for(let i=0;i<L.rows;i++){
+  const area=Math.max(120,Math.round(Math.exp(Math.log(330)+.62*nrm())));
+  let w=Math.max(8.5,Math.min(48,Math.sqrt(area)*(.42+r()*.55)));let d=area/w;
+  if(d>115){d=115;w=area/d}if(d<14){d=14;w=area/d}
+  const hw=Math.min(w-2.2,6.6+r()*3.8),hd=6.8+r()*3.4,side=1+r()*1.2,gap=Math.max(.6,w-hw-side);
+  const garage=gap>=4.2&&r()<.35,shed=r()<.6?(r()<.5?7.2:12):0;
+  const fp=Math.round((hw*hd+(garage?19.2:0)+shed)/area*1000)/10;
+  const named=r()<.3;
+  rows.push({bad:r()<.1,area,w:+w.toFixed(1),d:+d.toFixed(1),hw,hd,side,gap:+gap.toFixed(1),garage,shed,fp,set:5.5+r()*3.5,
+   gb:r()<L.gb,fz:r()<.06?3:r()<.1?2:1,listed:r()<.04,cons:r()<.14,tpo:r()<.35?1+(r()*3|0):0,nl:L.nlp>0&&r()<L.nlp,art4:r()<.05,ref:r()<.2?(r()<.3?2:1):0,
+   title:L.pre+(100000+(r()*899999|0)),addr:named?`${pick(NAMES)}, ${pick(STREETS)}, ${pick(L.towns)}`:`${2+(r()*140|0)} ${pick(STREETS)}, ${pick(L.towns)}`,
+   seed:r()*1e9|0,noise:r()});
+ }
+ return cache[key]=rows;
+}
+
+function zone(s){
+ const rearD=s.d-s.set-s.hd;
+ if(s.type==='backfill')return{x:1,y:-s.d+1.5,w:s.w-2,h:rearD-16};
+ if(s.type==='infill')return{x:1,y:-(s.set+s.hd+10),w:s.gap-(s.garage?4.4:2.2),h:s.set+s.hd+8.5};
+ if(s.type==='large')return rearD>=24?{x:1,y:-s.d+1.5,w:s.w-2,h:rearD-13}:{x:1,y:-s.d+1.5,w:Math.max(4,s.gap-(s.garage?4.4:2)),h:s.d-3};
+ return null;
+}
+
+function judge(s,L){
+ if(s.type)return s;
+ const rearD=s.d-s.set-s.hd;
+ s.ge=s.garage?Math.max(0,+(s.gap-3.2).toFixed(1)):s.gap;
+ s.type=s.area>=1400?'large':s.gap>=12?'infill':rearD>=32?'backfill':'none';
+ const rate=x=>x>=3.7?'good':x>=3?'possible':x>=2.4?'poor':'none';
+ let acc;
+ if(s.type==='infill')acc={rating:'good',w:s.gap,route:'own frontage onto the road, beside the house'};
+ else if(s.type==='large'&&s.w>=26)acc={rating:'good',w:Math.max(s.ge,6),route:'existing drive and wide frontage'};
+ else acc={rating:rate(s.ge),w:s.ge,route:s.garage?'side gap left of the house, past the garage':'side gap left of the house'};
+ if(acc.rating==='none')acc.route='no vehicle route past the house';
+ s.acc=acc;
+ const z=zone(s);
+ s.dev=z?Math.max(0,Math.round(z.w*z.h)):0;
+ s.units=s.type==='backfill'?Math.max(1,Math.min(3,s.dev/380|0)):s.type==='infill'?(s.gap>=18?2:1):s.type==='large'?Math.max(1,Math.min(6,s.dev/420|0)):0;
+ let sc={large:78,infill:71,backfill:75,none:30}[s.type];
+ sc+=Math.min(10,Math.max(0,(s.area-600)/120));
+ sc+={good:7,possible:-4,poor:-16,none:-30}[acc.rating]*(s.type==='none'?.3:1);
+ if(s.cons)sc-=8;sc-=Math.min(12,s.tpo*4);if(s.fz===2)sc-=5;if(s.fz===3)sc-=30;if(s.listed)sc-=20;if(s.nl)sc-=6;if(s.art4)sc-=3;sc-=s.ref*7;if(s.gb)sc-=26;
+ sc+=(s.noise-.5)*16;
+ s.score=Math.max(4,Math.min(97,Math.round(sc)));
+ const R=[];
+ if(s.gb)R.push('Green Belt: needs a grey belt or very special circumstances case');
+ if(s.fz===3)R.push('Flood zone 3 on part of the site');
+ if(s.fz===2)R.push('Flood zone 2 on the rear part');
+ if(s.listed)R.push('Listed building on or next to the site');
+ if(s.cons)R.push('Conservation area, so design and tree works are tightly controlled');
+ if(s.tpo)R.push(`${s.tpo} protected tree${s.tpo>1?'s':''} (TPO) near the boundary`);
+ if(s.nl)R.push(`Inside the ${L.nl}`);
+ if(s.art4)R.push('Article 4 direction in force');
+ if(s.ref)R.push(`${s.ref} refused application${s.ref>1?'s':''} within 100 m in the last 5 years`);
+ if(acc.rating==='possible')R.push('Drive under 3.7 m, so fire engine access may need sprinklers');
+ if(acc.rating==='poor')R.push('Access needs the garage taken down or a deal with a neighbour');
+ s.risks=R;
+ const g=acc.w.toFixed(1);
+ const lead={backfill:`Deep rear garden, about ${Math.round(rearD)} m behind the house, with roughly ${fmt(s.dev)} m² clear for a new plot.`,
+  infill:`Wide side garden of about ${g} m with its own road frontage, room for ${s.units===2?'a pair of semis':'a detached house'} in line with the street.`,
+  large:`Large plot of about ${fmt(s.area)} m² where buildings cover ${s.fp}%, with space for around ${s.units} unit${s.units>1?'s':''}.`,
+  none:`Garden is too shallow and narrow for a separate plot: ${Math.round(rearD)} m behind the house and ${s.gap.toFixed(1)} m to the side.`}[s.type];
+ const accT={good:`Vehicle access looks fine: ${acc.route}, about ${g} m wide.`,possible:`The side gap is about ${g} m, enough for a car but tight for a shared drive.`,
+  poor:`Only about ${g} m gets past the house${s.garage?' with the garage in place':''}, so access is weak.`,none:'No vehicle route is visible past the house.'}[acc.rating];
+ s.summary=lead+' '+accT;
+ s.vision={site_type:s.type==='none'?'not_viable':s.type==='large'?'large_plot':s.type,potential:s.score,
+  access:{rating:acc.rating,route:acc.route,est_width_m:acc.w>=.8?+acc.w.toFixed(1):null,confidence:+(.62+s.noise*.3).toFixed(2)},
+  developable_area_m2:s.dev||null,units_estimate:s.units,risks:R,summary:s.summary};
+ return s;
+}
+
+function pipeline(rows){
+ const L=LAS[st.la],valid=rows.filter(r=>!r.bad),size=valid.filter(r=>r.area>=st.minArea&&r.fp<st.maxFp),fails={gb:0,fz:0,lb:0},clear=[];
+ for(const r of size){if(st.hGB&&r.gb)fails.gb++;else if(st.hFZ&&r.fz===3)fails.fz++;else if(st.hLB&&r.listed)fails.lb++;else clear.push(judge(r,L))}
+ return{rows:rows.length,valid:valid.length,size:size.length,fails,clear};
+}
+const verdict=s=>s.override||(s.score>=st.q?'qualified':s.score>=st.b?'borderline':'rejected');
+
+/* ---------- drawing ---------- */
+function fit(c){const b=c.getBoundingClientRect(),k=Math.min(2,window.devicePixelRatio||1),W=Math.max(40,b.width||c.clientWidth||320),H=Math.max(30,b.height||c.clientHeight||240);c.width=Math.round(W*k);c.height=Math.round(H*k);const x=c.getContext('2d');x.setTransform(k,0,0,k,0,0);return{x,W,H}}
+function shade(hex,f){const n=parseInt(hex.slice(1),16);let R=n>>16,G=n>>8&255,B=n&255;const t=f<0?0:255,p=Math.abs(f);return`rgb(${Math.round((t-R)*p+R)},${Math.round((t-G)*p+G)},${Math.round((t-B)*p+B)})`}
+function poly(g,pts,col){g.fillStyle=col;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fill()}
+function roof(g,x,y,w,h,c,flat){
+ if(flat){g.fillStyle=c;g.fillRect(x,y,w,h);g.strokeStyle=shade(c,-.35);g.lineWidth=1;g.strokeRect(x+.5,y+.5,Math.max(0,w-1),Math.max(0,h-1));return}
+ if(w>=h){const m=h/2,a=[x+m,y+m],b=[x+w-m,y+m];
+  poly(g,[[x,y],[x+w,y],b,a],shade(c,-.3));poly(g,[[x,y+h],[x+w,y+h],b,a],shade(c,.14));
+  poly(g,[[x,y],a,[x,y+h]],shade(c,.03));poly(g,[[x+w,y],b,[x+w,y+h]],shade(c,-.18));
+  g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=1;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();
+ }else{const m=w/2,a=[x+m,y+m],b=[x+m,y+h-m];
+  poly(g,[[x,y],[x,y+h],b,a],shade(c,.05));poly(g,[[x+w,y],[x+w,y+h],b,a],shade(c,-.22));
+  poly(g,[[x,y],[x+w,y],a],shade(c,-.3));poly(g,[[x,y+h],[x+w,y+h],b],shade(c,.15));
+  g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=1;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();}
+}
+function tree(g,x,y,r,seed){
+ const q=mulberry(seed);g.fillStyle='#2d4621';
+ for(let i=0;i<5;i++){const a=q()*6.283,d=q()*r*.42;g.beginPath();g.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,r*(.56+q()*.3),0,6.283);g.fill()}
+ g.fillStyle='rgba(122,152,72,.6)';
+ for(let i=0;i<4;i++){const a=q()*6.283,d=q()*r*.32;g.beginPath();g.arc(x-r*.26+Math.cos(a)*d,y+r*.26+Math.sin(a)*d,r*(.2+q()*.18),0,6.283);g.fill()}
+}
+function tag(g,t,x,y,W,H,o={}){
+ const fs=o.fs||12;g.font=`600 ${fs}px Archivo,system-ui,sans-serif`;
+ const tw=g.measureText(t).width,p=5,h=fs+8;let bx=o.c?x-tw/2-p:x,by=y-h/2;
+ bx=Math.max(4,Math.min(bx,W-tw-2*p-4));by=Math.max(4,Math.min(by,H-h-4));
+ g.fillStyle=o.bg||'#fff';g.fillRect(bx,by,tw+2*p,h);g.fillStyle=o.fg||'#111';g.textBaseline='middle';g.fillText(t,bx+p,by+h/2+.5);
+}
+
+function world(s){
+ if(s._w)return s._w;
+ const r=mulberry(s.seed),o={lawns:[],hard:[],hedges:[],fences:[],roofs:[],trees:[],shrubs:[]};
+ const pick=a=>a[r()*a.length|0];
+ const backRow=s.type==='backfill'||s.type==='large';
+ const hedgeRow=(x,w,y,dx,dw)=>{if(dx-x>.3)o.hedges.push({x,y,w:dx-x,h:.9});if(x+w-(dx+dw)>.3)o.hedges.push({x:dx+dw,y,w:x+w-dx-dw,h:.9})};
+ const nb=(x,w)=>{
+  const d=backRow?s.d*(.82+r()*.24):28+r()*30,hw=Math.min(w-2.4,7.2+r()*3.4),hd=6.6+r()*3,set=5.5+r()*3.5,hx=x+1+r()*Math.max(.2,w-hw-2);
+  o.lawns.push({x,y:-d,w,h:d,c:pick(LAWNS),stripe:r()<.45});o.fences.push([x,0,x,-d],[x,-d,x+w,-d]);
+  const dl=hx-x,dx=dl>=3.4?x+.6:hx+.5,dw=2.8;o.hard.push({x:dx,y:-set,w:dw,h:set,c:'#bcb4a3'});hedgeRow(x,w,-.9,dx,dw);
+  o.hard.push({x:hx+.4,y:-set-hd-3.2,w:hw*.7,h:3.2,c:'#cdc3ad'});
+  o.roofs.push({x:hx,y:-set-hd,w:hw,h:hd,c:pick(ROOFS)});
+  if(r()<.55&&d>24)o.roofs.push({x:x+1+r()*Math.max(.5,w-5),y:-d+1.4,w:3,h:2.4,c:'#717b66',flat:1});
+  const nt=1+(r()*(d/16)|0);for(let i=0;i<nt;i++)o.trees.push({x:x+1.5+r()*(w-3),y:-d+3+r()*(d-set-hd-6),r:1.6+r()*2.8,seed:r()*1e9|0});
+  for(let yy=-set-hd-4;yy>-d+2;yy-=2.2+r()*4)if(r()<.5)o.shrubs.push({x:x+.6+(r()<.5?0:w-1.2),y:yy,r:.7+r()*.8});
+  if(r()<.35&&d>34)o.hard.push({x:x+1.2+r()*Math.max(.5,w-7.5),y:-d+5+r()*6,w:4.5+r()*1.5,h:3+r()*2,c:r()<.5?'#8a7457':'#97815f'});
+  if(r()<.15&&d>30)o.roofs.push({x:x+w-4.4,y:-d+8+r()*6,w:2.4,h:3.4,c:'#cfd8d6',flat:1});
+  return d;
+ };
+ const south=(x,w)=>{
+  const d=26+r()*14,hw=Math.min(w-2.4,7.2+r()*3.4),hd=6.6+r()*3,set=5.5+r()*3,hx=x+1+r()*Math.max(.2,w-hw-2),y0=11;
+  o.lawns.push({x,y:y0,w,h:d,c:pick(LAWNS),stripe:r()<.4});o.fences.push([x,y0,x,y0+d],[x,y0+d,x+w,y0+d]);
+  const dx=hx-x>=3.4?x+.6:hx+.5;o.hard.push({x:dx,y:y0,w:2.8,h:set,c:'#bcb4a3'});hedgeRow(x,w,y0,dx,2.8);
+  o.roofs.push({x:hx,y:y0+set,w:hw,h:hd,c:pick(ROOFS)});
+  if(r()<.6)o.trees.push({x:x+1.5+r()*(w-3),y:y0+d-3-r()*8,r:1.8+r()*2.6,seed:r()*1e9|0});
+ };
+ let maxD=s.d;
+ // subject
+ o.lawns.push({x:0,y:-s.d,w:s.w,h:s.d,c:'#7b9b4e',stripe:true});
+ o.fences.push([0,0,0,-s.d],[s.w,0,s.w,-s.d],[0,-s.d,s.w,-s.d]);
+ const dw=Math.min(3.2,Math.max(2.4,s.ge>0?Math.min(s.ge,3.2):2.6));
+ const ddx=s.garage?s.gap-3.2:Math.max(.5,s.gap-dw-.4);
+ o.hard.push({x:ddx,y:-s.set,w:s.garage?3.2:dw,h:s.set,c:'#bcb4a3'});hedgeRow(0,s.w,-.9,ddx,s.garage?3.2:dw);
+ o.hard.push({x:s.gap+.4,y:-s.set-s.hd-3.6,w:s.hw*.75,h:3.6,c:'#cdc3ad'});
+ o.roofs.push({x:s.gap,y:-s.set-s.hd,w:s.hw,h:s.hd,c:pick(ROOFS)});
+ if(s.garage)o.roofs.push({x:s.gap-3.2,y:-s.set-6,w:3.2,h:6,c:'#8b8f93',flat:1});
+ if(s.shed){const sw=s.shed>10?4:3,sh=s.shed>10?3:2.4;o.roofs.push({x:s.w-sw-1.2,y:-s.d+1.2,w:sw,h:sh,c:'#717b66',flat:1})}
+ for(let i=0;i<s.tpo;i++)o.trees.push({x:2+(i+.5)/s.tpo*(s.w-4)+(r()-.5)*2,y:-s.d+3+r()*2,r:4+r()*1.8,seed:r()*1e9|0,tpo:1});
+ const ex=1+(r()*2|0);for(let i=0;i<ex;i++)o.trees.push({x:s.w-2-r()*3,y:-s.set-s.hd-8-r()*Math.max(2,s.d-s.set-s.hd-14),r:1.8+r()*1.6,seed:r()*1e9|0});
+ // neighbours
+ let x=0;while(x>-320){const w=11+r()*8;x-=w;maxD=Math.max(maxD,nb(x,w))}
+ x=s.w;while(x<s.w+320){const w=11+r()*8;maxD=Math.max(maxD,nb(x,w));x+=w}
+ x=-330;while(x<s.w+330){const w=12+r()*7;south(x,w);x+=w}
+ // hedgerow trees along the field edge
+ for(let t=-330;t<s.w+330;t+=6+r()*9)o.trees.push({x:t,y:-maxD-4-r()*3,r:2.6+r()*2.4,seed:r()*1e9|0});
+ for(let i=0;i<14;i++)o.trees.push({x:-300+r()*(s.w+600),y:-maxD-30-r()*140,r:3+r()*3,seed:r()*1e9|0});
+ return s._w=o;
+}
+
+function drawAerial(c,s,mode,lvl){
+ const {x:g,W,H}=fit(c);
+ if(!s){g.fillStyle='#93a35e';g.fillRect(0,0,W,H);return}
+ const w=world(s),r=mulberry((s.seed^0x9e3779b9)>>>0);
+ let x0=-Math.max(7,s.w*.4),x1=s.w+Math.max(7,s.w*.4),y0=-s.d-7,y1=12;
+ if(mode==='ctx'){const cx=(x0+x1)/2,cy=(y0+y1)/2,hw=(x1-x0)*1.4,hh=(y1-y0)*1.4;x0=cx-hw;x1=cx+hw;y0=cy-hh;y1=cy+hh}
+ const k=Math.min(W/(x1-x0),H/(y1-y0)),ox=W/2-(x0+x1)/2*k,oy=H/2-(y0+y1)/2*k;
+ const X=v=>ox+v*k,Y=v=>oy+v*k;
+ const R=(o,f)=>{g.fillStyle=f||o.c;g.fillRect(X(o.x),Y(o.y),o.w*k,o.h*k)};
+ g.fillStyle='#95a660';g.fillRect(0,0,W,H);
+ g.strokeStyle='rgba(70,90,35,.13)';g.lineWidth=1;g.beginPath();for(let i=-H;i<W;i+=8){g.moveTo(i,0);g.lineTo(i+H*.3,H)}g.stroke();
+ for(const o of w.lawns){R(o);if(o.stripe&&k>2.5){g.save();g.beginPath();g.rect(X(o.x),Y(o.y),o.w*k,o.h*k);g.clip();g.fillStyle='rgba(255,255,255,.045)';for(let i=0;i<o.w;i+=2.4)g.fillRect(X(o.x+i),Y(o.y),1.2*k,o.h*k);g.restore()}}
+ const n=Math.min(3500,W*H/90|0);for(let i=0;i<n;i++){g.fillStyle=r()<.55?'rgba(30,50,10,.16)':'rgba(235,240,190,.1)';const z=.8+r()*1.6;g.fillRect(r()*W,r()*H,z,z)}
+ for(const o of w.hard)R(o);
+ g.fillStyle='#bab6ad';g.fillRect(0,Y(0),W,2*k);g.fillRect(0,Y(9),W,2*k);
+ g.fillStyle='#55585b';g.fillRect(0,Y(2),W,7*k);
+ g.fillStyle='rgba(255,255,255,.04)';for(let i=0;i<W;i+=3)g.fillRect(i,Y(2)+r()*7*k,1.5,1.5);
+ g.fillStyle='#d9d6ce';g.fillRect(0,Y(2)-.5,W,1);g.fillRect(0,Y(9),W,1);
+ g.fillStyle='rgba(255,255,255,.85)';for(let v=Math.floor(x0/6)*6;v<x1;v+=6)g.fillRect(X(v),Y(5.42),3*k,Math.max(1,.16*k));
+ for(const o of w.hedges)R(o,'#3d5a2a');
+ g.fillStyle='#3f5b2c';for(const o of w.shrubs){g.beginPath();g.arc(X(o.x),Y(o.y),Math.max(.8,o.r*k),0,6.283);g.fill()}
+ g.strokeStyle='rgba(66,50,34,.7)';g.lineWidth=Math.max(.6,k*.12);g.beginPath();for(const f of w.fences){g.moveTo(X(f[0]),Y(f[1]));g.lineTo(X(f[2]),Y(f[3]))}g.stroke();
+ const sx=1.5*k,sy=-1.5*k;g.fillStyle='rgba(18,28,8,.32)';
+ for(const o of w.roofs){const f=o.flat?.45:1;g.fillRect(X(o.x)+sx*f,Y(o.y)+sy*f,o.w*k,o.h*k)}
+ g.fillStyle='rgba(18,28,8,.3)';for(const t of w.trees){g.beginPath();g.arc(X(t.x)+t.r*k*.75,Y(t.y)-t.r*k*.75,t.r*k*.92,0,6.283);g.fill()}
+ for(const o of w.roofs)roof(g,X(o.x),Y(o.y),o.w*k,o.h*k,o.c,o.flat);
+ for(const t of w.trees)tree(g,X(t.x),Y(t.y),t.r*k,t.seed);
+ if(lvl)overlay(g,s,X,Y,k,W,H,lvl,mode);
+}
+
+function overlay(g,s,X,Y,k,W,H,lvl,mode){
+ const red='#e4002b',B=[[0,0],[s.w,0],[s.w+.5,-s.d],[.3,-s.d+.9]];
+ const z=mode==='close'?zone(s):null;
+ if(z&&z.w>0&&z.h>0){
+  g.save();g.beginPath();g.rect(X(z.x),Y(z.y),z.w*k,z.h*k);g.fillStyle='rgba(228,0,43,.2)';g.fill();g.clip();
+  g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=1;g.beginPath();for(let i=-H;i<W+H;i+=8){g.moveTo(i,0);g.lineTo(i+H,H)}g.stroke();g.restore();
+  g.setLineDash([5,4]);g.strokeStyle='#fff';g.lineWidth=1.5;g.strokeRect(X(z.x),Y(z.y),z.w*k,z.h*k);g.setLineDash([]);
+ }
+ g.lineJoin='round';g.beginPath();B.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));g.closePath();
+ g.strokeStyle='rgba(255,255,255,.75)';g.lineWidth=mode==='ctx'?3.5:5;g.stroke();g.strokeStyle=red;g.lineWidth=mode==='ctx'?2:2.6;g.stroke();
+ if(lvl<2)return;
+ if(mode==='ctx'){tag(g,s.title,X(.3),Y(-s.d)-16,W,H,{bg:red,fg:'#fff'});return}
+ // access route
+ const a=s.acc,line=(pts)=>{g.lineCap='round';g.beginPath();pts.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=5;g.setLineDash([]);g.stroke();g.strokeStyle='#fff';g.lineWidth=2.6;g.setLineDash([7,5]);g.stroke();g.setLineDash([]);
+  const p=pts[pts.length-1],q=pts[pts.length-2],ang=Math.atan2(Y(p[1])-Y(q[1]),X(p[0])-X(q[0])),hx=X(p[0]),hy=Y(p[1]);
+  g.fillStyle='#fff';g.beginPath();g.moveTo(hx+Math.cos(ang)*8,hy+Math.sin(ang)*8);g.lineTo(hx+Math.cos(ang+2.5)*9,hy+Math.sin(ang+2.5)*9);g.lineTo(hx+Math.cos(ang-2.5)*9,hy+Math.sin(ang-2.5)*9);g.closePath();g.fill()};
+ const gx=s.garage?Math.max(.4,(s.gap-3.2)/2):s.gap/2;
+ if(s.type==='infill'&&z){line([[z.x+z.w/2,1.2],[z.x+z.w/2,-3]]);tag(g,`${s.gap.toFixed(1)} m frontage`,X(z.x+z.w/2),Y(-1.6)+16,W,H,{c:1})}
+ else if(a.rating!=='none'&&z){line([[gx,1.2],[gx,z.y+z.h+1.2],[z.x+z.w/2,z.y+z.h-1.5]]);tag(g,`${a.w.toFixed(1)} m`,X(gx),Y(-s.set*.45),W,H,{c:1})}
+ else if(a.rating==='none'){const cx=X(gx),cy=Y(-s.set-s.hd/2);g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=6;g.beginPath();g.moveTo(cx-8,cy-8);g.lineTo(cx+8,cy+8);g.moveTo(cx+8,cy-8);g.lineTo(cx-8,cy+8);g.stroke();g.strokeStyle=red;g.lineWidth=3;g.stroke();tag(g,'No vehicle route',cx,cy+22,W,H,{c:1})}
+ tag(g,s.title,X(.3),Y(-s.d)-16,W,H,{bg:red,fg:'#fff'});
+ tag(g,`Footprint ${s.fp}%`,X(s.gap+s.hw/2)+8,Y(-s.set-s.hd)-12,W,H,{c:1});
+ if(z&&s.dev)tag(g,`≈ ${fmt(s.dev)} m²`,X(z.x+z.w/2),Y(z.y+z.h/2),W,H,{c:1,fs:13,bg:'#111',fg:'#fff'});
+ else if(!z)tag(g,'No separate plot',X(s.w/2),Y(-s.d+(s.d-s.set-s.hd)/2),W,H,{c:1,bg:'#111',fg:'#fff'});
+ for(const t of world(s).trees)if(t.tpo)tag(g,'TPO',X(t.x),Y(t.y),W,H,{c:1,fs:11});
+}
+
+function drawStreet(c,s){
+ const {x:g,W,H}=fit(c);
+ if(!s){g.fillStyle='#cfe0ea';g.fillRect(0,0,W,H);return}
+ const r=mulberry((s.seed^0x5bd1e995)>>>0),pick=a=>a[r()*a.length|0];
+ const hz=H*.5,base=H*.74;
+ let gr=g.createLinearGradient(0,0,0,hz);gr.addColorStop(0,'#86b3db');gr.addColorStop(1,'#e4edf3');g.fillStyle=gr;g.fillRect(0,0,W,hz+2);
+ const blobs=(y,h,col,n)=>{g.fillStyle=col;g.beginPath();for(let i=0;i<n;i++){const x=r()*W*1.1-W*.05,rr=h*(.5+r()*.7);g.moveTo(x+rr,y);g.arc(x,y,rr,0,6.283)}g.fill();g.fillRect(0,y,W,base-y)};
+ blobs(hz,H*.06,'#b6c7bd',14);blobs(hz+H*.05,H*.09,'#8aa585',10);
+ const span=Math.max(s.gap,2)+1.2+s.hw;
+ const ppm=Math.min(W*.7/span,H*.075),off=(W-span*ppm)/2;
+ const lx=off,fx=off+(Math.max(s.gap,2)+1.2)*ppm,fw=s.hw*ppm,fh=5.4*ppm,rx=fx+fw+(s.side+1.4)*ppm;
+ const house=(x,w,col,rcol,win)=>{
+  const top=base-fh,rh=3.1*ppm,ins=Math.min(w*.3,2.4*ppm);
+  g.fillStyle='rgba(0,0,0,.18)';g.fillRect(x+w,top+4,6,fh-4);
+  const fg=g.createLinearGradient(x,0,x+w,0);fg.addColorStop(0,shade(col,.08));fg.addColorStop(1,shade(col,-.1));g.fillStyle=fg;g.fillRect(x,top,w,fh);
+  poly(g,[[x-.3*ppm,top],[x+w+.3*ppm,top],[x+w-ins,top-rh],[x+ins,top-rh]],rcol);
+  g.fillStyle=shade(rcol,-.25);g.fillRect(x-.3*ppm,top-2,w+.6*ppm,3);
+  g.fillStyle=shade(col,-.15);g.fillRect(x+w*.72,top-rh-.9*ppm,.8*ppm,1.6*ppm);
+  if(!win)return;
+  const glass=(wx,wy,ww,wh)=>{g.fillStyle='#f4f2ee';g.fillRect(wx-2,wy-2,ww+4,wh+4);const q=g.createLinearGradient(wx,wy,wx+ww,wy+wh);q.addColorStop(0,'#2f3d47');q.addColorStop(.6,'#5d7482');q.addColorStop(1,'#8ea6b3');g.fillStyle=q;g.fillRect(wx,wy,ww,wh);g.fillStyle='#f4f2ee';g.fillRect(wx+ww/2-1,wy,2,wh)};
+  const ww=1.3*ppm,wh=1.2*ppm,uy=top+.9*ppm,gy=top+3.3*ppm;
+  glass(x+w*.22-ww/2,uy,ww,wh);glass(x+w*.78-ww/2,uy,ww,wh);glass(x+w*.24-ww*.7,gy,ww*1.4,wh*1.05);
+  g.fillStyle='#2b3d52';g.fillRect(x+w*.7-.45*ppm,base-2.1*ppm,.9*ppm,2.1*ppm);g.fillStyle=shade(rcol,-.1);g.fillRect(x+w*.7-.8*ppm,base-2.3*ppm,1.6*ppm,.25*ppm);
+ };
+ for(let i=0;i<5;i++){const tx=r()*W,tr=H*(.08+r()*.07);g.fillStyle=i%2?'#59784b':'#4b6a3f';g.beginPath();g.arc(tx,base-fh-tr*.6,tr,0,6.283);g.fill()}
+ // drive through the gap
+ const gL=lx+1.2*ppm,gR=s.garage?fx-3.2*ppm:fx;
+ if(gR-gL>4){const m=(gL+gR)/2,vw=(gR-gL)*.22;poly(g,[[gL,base],[gR,base],[m+vw,base-fh*.3],[m-vw,base-fh*.3]],'#b4ab98');
+  g.fillStyle='#4f6e40';g.beginPath();g.arc(m,base-fh*.34,(gR-gL)*.28,Math.PI,0);g.fill()}
+ house(lx-6.5*ppm,6.5*ppm,pick(BRICK),pick(ROOFS),true);
+ g.fillStyle='#6b5640';g.fillRect(gL-2,base-1.6*ppm,3,1.6*ppm);
+ house(fx,fw,pick(BRICK),pick(ROOFS),true);
+ house(rx,8*ppm,pick(BRICK),pick(ROOFS),true);
+ if(s.garage){const gx=fx-3.2*ppm,gh=2.6*ppm;g.fillStyle='#c9c1b3';g.fillRect(gx,base-gh,3.2*ppm,gh);g.fillStyle='#9aa0a4';g.fillRect(gx,base-gh-3,3.2*ppm,4);g.fillStyle='#e6e3dc';g.fillRect(gx+.3*ppm,base-gh+.4*ppm,2.6*ppm,gh-.4*ppm);g.fillStyle='rgba(0,0,0,.12)';for(let i=1;i<6;i++)g.fillRect(gx+.3*ppm,base-gh+.4*ppm+i*(gh-.4*ppm)/6,2.6*ppm,1)}
+ g.fillStyle='#7d9a55';g.fillRect(0,base,W,H*.84-base);
+ if(gR-gL>2)poly(g,[[gL,base],[gR,base],[gR+(gR-gL)*.15,H*.845],[gL-(gR-gL)*.15,H*.845]],'#b9b09d');
+ g.fillStyle='#3c5a2b';g.beginPath();g.rect(0,H*.8,Math.max(0,gL-(gR-gL)*.13),H*.045);g.rect(gR+(gR-gL)*.13,H*.8,W,H*.045);g.fill();
+ g.fillStyle='#bdb9b0';g.fillRect(0,H*.845,W,H*.055);g.fillStyle='#e0ddd6';g.fillRect(0,H*.9,W,2);
+ g.fillStyle='#56595c';g.fillRect(0,H*.9+2,W,H);
+ // gap dimension
+ const dy=base+H*.03;
+ if(s.ge>=.8){g.strokeStyle='#e4002b';g.lineWidth=2;g.beginPath();g.moveTo(gL,dy);g.lineTo(gR,dy);g.moveTo(gL,dy-5);g.lineTo(gL,dy+5);g.moveTo(gR,dy-5);g.lineTo(gR,dy+5);g.stroke();
+  tag(g,`≈ ${s.ge.toFixed(1)} m`,(gL+gR)/2,dy+15,W,H,{c:1,fs:11,bg:'#e4002b',fg:'#fff'})}
+ else tag(g,'No gap',(gL+gR)/2,dy+15,W,H,{c:1,fs:11,bg:'#e4002b',fg:'#fff'});
+ tag(g,'Street view',8,14,W,H,{fs:11});
+}
+
+/* ---------- UI ---------- */
+function fileName(){return st.la+'_export_dec26.csv'}
+function syncInputs(){
+ $('#la').value=st.la;$('#minArea').value=st.minArea;$('#maxFp').value=st.maxFp;$('#hGB').checked=st.hGB;$('#hFZ').checked=st.hFZ;$('#hLB').checked=st.hLB;
+ $('#q').value=st.q;$('#b').value=st.b;$('#qv').textContent=st.q;$('#bv').textContent=st.b;$('#sort').value=st.sort;
+ $('#file').textContent=`${fileName()} · ${fmt(LAS[st.la].rows)} rows`;
+}
+function readInputs(){
+ st.la=$('#la').value;st.minArea=Math.max(100,+$('#minArea').value||600);st.maxFp=Math.min(100,Math.max(1,+$('#maxFp').value||20));
+ st.hGB=$('#hGB').checked;st.hFZ=$('#hFZ').checked;st.hLB=$('#hLB').checked;
+ $('#minArea').value=st.minArea;$('#maxFp').value=st.maxFp;
+}
+let liveRun=false;
+function setF(k,n,tot){
+ const el=$('#f-'+k);
+ if(n==null){el.textContent='–';el._v=0}
+ else if(liveRun){const from=el._v||0,t0=performance.now();el._v=n;const tick=t=>{if(el._v!==n)return;const p=Math.min(1,(t-t0)/450);el.textContent=fmt(from+(n-from)*(1-(1-p)**3));if(p<1)requestAnimationFrame(tick)};requestAnimationFrame(tick)}
+ else{el.textContent=fmt(n);el._v=n}
+ $('#fb-'+k).style.width=n==null||!tot?'0':Math.max(.8,n/tot*100)+'%';
+}
+function counts(){const c={all:sites.length,qualified:0,borderline:0,rejected:0};for(const s of sites)c[verdict(s)]++;return c}
+function funnel(){
+ if(!res)return;const c=counts();
+ setF('rows',res.rows,res.rows);setF('valid',res.valid,res.rows);setF('size',res.size,res.rows);setF('clear',sites.length,res.rows);
+ setF('q',c.qualified,res.rows);setF('b',c.borderline,res.rows);setF('mon',sites.filter(onBoard).length,res.rows);
+ $('#fl-size').textContent=`Plot ≥ ${fmt(st.minArea)} m², footprint under ${st.maxFp}%`;
+}
+function step(i){$$('#steps li').forEach((li,j)=>{li.className=j<i?'done':j===i?'on':''})}
+function say(t,c){const d=document.createElement('div');if(c)d.className=c;const s=document.createElement('span');s.textContent=clock();d.append(s,t);const L=$('#log');L.append(d);L.scrollTop=L.scrollHeight}
+const ranked=()=>sites.slice().sort((a,b)=>b.score-a.score);
+
+function showHero(s){
+ heroSite=s||null;
+ drawAerial($('#hero'),heroSite,'close',2);drawStreet($('#heroSv'),heroSite);
+ if(!heroSite){$('#badge').hidden=true;$('#hAddr').textContent='No sites got through';$('#hMeta').textContent='Try a smaller minimum plot or untick a hard stop, then run again.';return}
+ const v=verdict(s);$('#badge').hidden=false;
+ $('#hbScore').textContent=s.score;$('#hbVer').textContent=VLAB[v];$('#hbVer').className='pill '+v[0];$('#hbType').textContent=TYPE[s.type];
+ $('#hAddr').textContent=s.addr;
+ $('#hMeta').textContent=`${s.title} · ${fmt(s.area)} m² · footprint ${s.fp}% · access ${ACC[s.acc.rating].toLowerCase()}`;
+ $('#hOpen').dataset.t=s.title;
+}
+
+function card(s){
+ const v=verdict(s);
+ return `<article class="card"><canvas data-t="${esc(s.title)}" role="img" aria-label="Aerial sketch of ${esc(s.addr)}"></canvas><div class="cb">
+ <div class="cr"><b class="sc ${v[0]}">${s.score}</b><span class="pill ${v[0]}">${VLAB[v]}</span>${s.override?'<span class="ov">Your call</span>':''}</div>
+ <h3>${esc(s.addr)}</h3>
+ <p class="meta">${esc(s.title)} · ${TYPE[s.type]} · ${fmt(s.area)} m² · footprint ${s.fp}%</p>
+ <p class="meta">Access ${ACC[s.acc.rating].toLowerCase()}${s.acc.rating!=='none'?' · '+s.acc.w.toFixed(1)+' m':''}</p>
+ <p class="sum">${esc(s.summary)}</p>
+ <button class="btn ghost open" type="button" data-t="${esc(s.title)}">Open site</button></div></article>`;
+}
+function renderReview(){
+ const c=counts();
+ $$('#vf button').forEach(b=>{b.querySelector('i').textContent=c[b.dataset.f];b.setAttribute('aria-pressed',String(b.dataset.f===st.filter))});
+ const q=st.query.trim().toLowerCase();
+ let list=sites.filter(s=>(st.filter==='all'||verdict(s)===st.filter)&&(!q||(s.addr+' '+s.title).toLowerCase().includes(q)));
+ list.sort({score:(a,b)=>b.score-a.score,area:(a,b)=>b.area-a.area,fp:(a,b)=>a.fp-b.fp}[st.sort]);
+ const more=list.length>48;list=list.slice(0,48);
+ $('#cards').innerHTML=list.length?list.map(card).join('')+(more?'<p class="note">Showing the first 48. Search or filter to narrow it down.</p>':''):'<p class="empty">No sites match. Clear the search or pick another filter.</p>';
+ $$('#cards canvas').forEach(cv=>drawAerial(cv,byT(cv.dataset.t),'close',1));
+ drawStrip();funnel();
+}
+
+function drawStrip(){
+ const svg=$('#strip');if(!svg)return;const W=Math.max(280,svg.clientWidth||600),H=136,pl=10,pr=10,base=96;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const x=v=>pl+v/100*(W-pl-pr),bins={};
+ let h=`<rect x="${x(0)}" y="14" width="${x(st.b)-x(0)}" height="${base-6}" fill="var(--soft)"/>`+
+  `<rect x="${x(st.q)}" y="14" width="${x(100)-x(st.q)}" height="${base-6}" fill="var(--red)" fill-opacity=".08"/>`;
+ for(const v of [0,25,50,75,100])h+=`<text x="${x(v)}" y="${H-10}" text-anchor="${v===0?'start':v===100?'end':'middle'}">${v}</text>`;
+ h+=`<line x1="${x(0)}" x2="${x(100)}" y1="${base+12}" y2="${base+12}" stroke="var(--line)"/>`;
+ h+=`<line x1="${x(st.b)}" x2="${x(st.b)}" y1="10" y2="${base+12}" stroke="var(--ink)" stroke-width="2"/><text class="tb" x="${x(st.b)-6}" y="10" text-anchor="end">Borderline ${st.b}</text>`;
+ h+=`<line x1="${x(st.q)}" x2="${x(st.q)}" y1="10" y2="${base+12}" stroke="var(--red)" stroke-width="2"/><text class="tq" x="${x(st.q)+6}" y="10">Qualify ${st.q}</text>`;
+ for(const s of ranked()){const b=Math.round(s.score/2.5),n=bins[b]=(bins[b]||0)+1,v=verdict(s);
+  h+=`<circle data-t="${esc(s.title)}" cx="${x(s.score)}" cy="${base-(n-1)*13}" r="6" fill="${v==='qualified'?'var(--red)':v==='borderline'?'var(--ink)':'var(--grey)'}" fill-opacity="${v==='rejected'?.5:1}"><title>${esc(s.addr)}, score ${s.score}</title></circle>`}
+ svg.innerHTML=h;
+}
+const onBoard=s=>s.status!=='New'||verdict(s)!=='rejected';
+function groupOf(s){const t=s.status;if(t==='New')return verdict(s)==='qualified'?'new':'border';if(t==='Dead')return'dead';if(t==='Letter sent'||t==='Follow up')return'out';return'valid'}
+const slug=t=>t.toLowerCase().replace(/\s+/g,'-');
+function row(s){
+ const t=esc(s.title);
+ return `<tr><td><button class="lnk open" type="button" data-t="${t}">${esc(s.addr)}</button><small>${t}</small></td><td><b>${s.score}</b></td><td>${TYPE[s.type]}</td><td>${ACC[s.acc.rating]}${s.acc.rating!=='none'?' · '+s.acc.w.toFixed(1)+' m':''}</td>
+ <td><select class="sel s-${slug(s.status)}" id="st-${t}" data-t="${t}" aria-label="Status for ${esc(s.addr)}">${STATUSES.map(o=>`<option${o===s.status?' selected':''}>${o}</option>`).join('')}</select></td>
+ <td>${esc(s.deed||'–')}</td><td>${esc(s.mail||'–')}</td><td>${s.next?esc(dshort(s.next)):'–'}</td><td><span class="files"><canvas class="mini" data-t="${t}" role="img" aria-label="Aerial thumbnail"></canvas>3 images</span></td></tr>`;
+}
+function renderBoard(){
+ const items=sites.filter(onBoard).sort((a,b)=>b.score-a.score);
+ $('#bname').textContent=`${LAS[st.la].name} · Land leads`;
+ $('#bcount').textContent=`${items.length} item${items.length===1?'':'s'} · ${items.length*3} images attached`;
+ $('#boardEl').innerHTML=GROUPS.map(([k,name])=>{const g=items.filter(s=>groupOf(s)===k);
+  return `<div class="grp g-${k}"><div class="gh"><b>${name}</b><span>${g.length}</span></div>${g.length?`<div class="tw"><table class="bt stack"><thead><tr><th>Site</th><th>Score</th><th>Type</th><th>Access</th><th>Status</th><th>Deed</th><th>Mailing</th><th>Next follow-up</th><th>Files</th></tr></thead><tbody>${g.map(row).join('')}</tbody></table></div>`:'<p class="gempty">Nothing here yet.</p>'}</div>`}).join('');
+ $$('#boardEl canvas').forEach(cv=>drawAerial(cv,byT(cv.dataset.t),'close',1));
+ funnel();
+}
+
+let tt;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3800)}
+const timers={};
+function setStatus(t,v){
+ const s=byT(t);if(!s)return;clearTimeout(timers[t]);s.status=v;
+ if(v==='New'){s.deed='';s.mail='';s.next=addDays(today(),3)}
+ else if(v==='Validated'){s.next=null;toast(`Webhook sent to Zapier: order the title register and plan for ${s.title}`);
+  timers[t]=setTimeout(()=>{if(s.status!=='Validated')return;s.status='Deed ordered';s.deed='Ordered';renderBoard();toast(`Searchland confirms the deed order for ${s.title}`);
+   timers[t]=setTimeout(()=>{if(s.status!=='Deed ordered')return;s.status='Deed received';s.deed='Register + plan';s.next=addDays(today(),2);renderBoard();toast(`Deed synced and attached. Letter due ${dshort(s.next)}`)},2400)},1500)}
+ else if(v==='Deed ordered'){s.deed='Ordered'}
+ else if(v==='Deed received'){s.deed='Register + plan';s.next=addDays(today(),2)}
+ else if(v==='Letter sent'){s.mail='Letter 1 · '+dshort(today());s.next=addDays(today(),21);toast(`Mailing logged. Follow-up set for ${dshort(s.next)}`)}
+ else if(v==='Follow up'){s.next=today();s.mail=s.mail||'Letter 1 sent';toast('Follow-up due today: the lead owner gets a reminder')}
+ else if(v==='Dead'){s.next=null;toast(`${s.title} moved to Not pursuing`)}
+ renderBoard();funnel();
+ const el=document.getElementById('st-'+t);if(el)el.focus();
+}
+
+function openSite(t){
+ const s=byT(t);if(!s)return;const d=$('#dlg');d.dataset.t=t;
+ const v=verdict(s),L=LAS[st.la];
+ const C=[['Green Belt',s.gb?'Yes':'No',s.gb],['Flood zone',String(s.fz),s.fz>1],['Conservation area',s.cons?'Yes':'No',s.cons],['Listed building nearby',s.listed?'Yes':'No',s.listed],
+  ['Tree preservation orders',s.tpo?String(s.tpo):'None',s.tpo>0],['National Landscape',s.nl?L.nl.replace(' National Landscape',''):'No',s.nl],['Article 4',s.art4?'Yes':'No',s.art4],['Refusals within 100 m, 5 years',String(s.ref),s.ref>0]];
+ $('#dlgBody').innerHTML=`<div class="dh"><div><h3>${esc(s.addr)}</h3><p class="meta">${esc(s.title)} · ${esc(L.name)} · plot ${fmt(s.area)} m² · footprint ${s.fp}% · ${TYPE[s.type]}</p></div><button class="btn ghost" type="button" id="dlgX">Close</button></div>
+ <div class="imgs"><figure><canvas id="d1"></canvas><figcaption>1. Aerial, title boundary in red, likely plot hatched</figcaption></figure><figure><canvas id="d2"></canvas><figcaption>2. Aerial, wider context</figcaption></figure><figure><canvas id="d3"></canvas><figcaption>3. Street view of the frontage and side gap</figcaption></figure></div>
+ <div class="dgrid">
+  <section><div class="dbig"><b class="${v[0]}">${s.score}</b><span class="pill ${v[0]}">${VLAB[v]}</span>${s.override?'<span class="ov">Your call</span>':''}</div>
+   <p class="dsum">${esc(s.summary)}</p>
+   <h4>Risks the model flagged</h4>${s.risks.length?`<ul>${s.risks.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="meta">None beyond the usual.</p>'}
+   <div class="btns"><button class="btn" type="button" data-ov="qualified">Approve</button><button class="btn ghost" type="button" data-ov="rejected">Reject</button>${s.override?'<button class="btn ghost" type="button" data-ov="">Use model score</button>':''}</div></section>
+  <section><h4>Searchland checks</h4><table class="kv"><tbody>${C.map(([a,b,f])=>`<tr><td>${a}</td><td${f?' class="flag"':''}>${esc(b)}</td></tr>`).join('')}</tbody></table></section>
+  <section><h4>GPT-4o output</h4><pre class="json">${esc(JSON.stringify(s.vision,null,2))}</pre></section>
+ </div>`;
+ if(!d.open)d.showModal();
+ drawAerial($('#d1'),s,'close',2);drawAerial($('#d2'),s,'ctx',2);drawStreet($('#d3'),s);
+}
+
+let paint=0;
+function redraw(){
+ if(heroSite)showHero(heroSite);
+ drawStrip();
+ $$('#cards canvas,#boardEl canvas').forEach(cv=>drawAerial(cv,byT(cv.dataset.t),'close',1));
+ const d=$('#dlg');if(d.open){const s=byT(d.dataset.t);if(s){drawAerial($('#d1'),s,'close',2);drawAerial($('#d2'),s,'ctx',2);drawStreet($('#d3'),s)}}
+}
+
+async function run(anim){
+ if(running)return;running=true;const go=$('#go');go.disabled=true;go.textContent='Running…';
+ readInputs();save();
+ const L=LAS[st.la],rows=genExport(st.la),live=anim&&!reduce;liveRun=live;
+ res=pipeline(rows);sites=res.clear;idx={};
+ for(const s of sites){idx[s.title]=s;s.status='New';s.override=null;s.deed='';s.mail='';s.next=addDays(today(),3);clearTimeout(timers[s.title])}
+ $('#log').textContent='';['rows','valid','size','clear','q','b','mon'].forEach(k=>setF(k,null,0));
+ const wait=ms=>live?new Promise(f=>setTimeout(f,ms)):null;
+ step(0);say(`loaded ${fileName()} · ${fmt(res.rows)} rows`);setF('rows',res.rows,res.rows);await wait(500);
+ say(`de-duped on UPRN and checked title numbers · ${fmt(res.valid)} valid, ${fmt(res.rows-res.valid)} dropped`);setF('valid',res.valid,res.rows);await wait(450);
+ step(1);say(`plot ≥ ${fmt(st.minArea)} m² and footprint under ${st.maxFp}% · ${fmt(res.size)} left`);setF('size',res.size,res.rows);await wait(500);
+ step(2);say('searchland mcp: session open, tools mapped');await wait(350);
+ const f=res.fails,fl=[];if(st.hGB)fl.push(`green belt ${f.gb}`);if(st.hFZ)fl.push(`flood zone 3 ${f.fz}`);if(st.hLB)fl.push(`listed ${f.lb}`);
+ say(`constraints for ${fmt(res.size)} titles · ${fmt(res.size-sites.length)} hard stops${fl.length?' ('+fl.join(', ')+')':''}`);setF('clear',sites.length,res.rows);await wait(500);
+ step(3);$('#scan').hidden=!live;const per=Math.max(110,Math.min(520,6500/Math.max(1,sites.length)));let q=0,b=0;
+ for(const s of sites){const v=verdict(s);if(v==='qualified')q++;else if(v==='borderline')b++;
+  if(live)showHero(s);
+  say(`${s.title}  imagery 3/3 · gpt-4o ${s.score} · ${v}`,v);setF('q',q,res.rows);setF('b',b,res.rows);await wait(per)}
+ $('#scan').hidden=true;step(4);await wait(450);
+ say(`monday: ${q+b} items created, ${(q+b)*3} images attached`);setF('mon',q+b,res.rows);
+ say(`done · vision cost about £${(sites.length*.018).toFixed(2)} for ${sites.length} site${sites.length===1?'':'s'}`,'end');
+ step(5);
+ showHero(ranked()[0]);renderReview();renderBoard();
+ liveRun=false;running=false;go.disabled=false;go.textContent='Run pipeline';
+}
+
+/* ---------- events ---------- */
+$('#go').addEventListener('click',()=>run(true));
+$('#la').addEventListener('change',()=>{st.la=$('#la').value;$('#file').textContent=`${fileName()} · ${fmt(LAS[st.la].rows)} rows`;if(!running)run(true)});
+['#minArea','#maxFp','#hGB','#hFZ','#hLB'].forEach(id=>$(id).addEventListener('change',()=>{if(!running)$('#go').textContent='Run with new settings'}));
+const thr=e=>{st.q=+$('#q').value;st.b=+$('#b').value;if(st.b>=st.q){if(e.target.id==='q'){st.b=st.q-1;$('#b').value=st.b}else{st.q=Math.min(95,st.b+1);$('#q').value=st.q}}
+ $('#qv').textContent=st.q;$('#bv').textContent=st.b;save();renderReview();renderBoard();if(heroSite)showHero(heroSite)};
+$('#q').addEventListener('input',thr);$('#b').addEventListener('input',thr);
+$('#vf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.filter=b.dataset.f;save();renderReview()});
+$('#qs').addEventListener('input',e=>{st.query=e.target.value;renderReview()});
+$('#sort').addEventListener('change',e=>{st.sort=e.target.value;save();renderReview()});
+document.addEventListener('click',e=>{const o=e.target.closest('.open');if(o&&o.dataset.t)openSite(o.dataset.t)});
+$('#boardEl').addEventListener('change',e=>{const s=e.target.closest('select');if(s)setStatus(s.dataset.t,s.value)});
+const nav=dir=>{const L=ranked();if(!L.length)return;const i=L.indexOf(heroSite);showHero(L[(i+dir+L.length)%L.length])};
+$('#hPrev').addEventListener('click',()=>nav(-1));$('#hNext').addEventListener('click',()=>nav(1));
+$('#strip').addEventListener('click',e=>{const c=e.target.closest('circle');if(c&&c.dataset.t)openSite(c.dataset.t)});
+const navLinks=$$('.top nav a');
+const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)navLinks.forEach(a=>{if(a.getAttribute('href')==='#'+e.target.id)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')})},{rootMargin:'-45% 0px -50% 0px'});
+$$('main>section').forEach(sec=>io.observe(sec));
+const dlg=$('#dlg');
+dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.id==='dlgX'){dlg.close();return}
+ const b=e.target.closest('[data-ov]');if(!b)return;const s=byT(dlg.dataset.t);if(!s)return;
+ s.override=b.dataset.ov||null;toast(s.override?`${s.title} marked ${VLAB[s.override].toLowerCase()} by you`:`${s.title} back on the model's score`);
+ renderReview();renderBoard();if(heroSite===s)showHero(s);openSite(s.title)});
+$$('.tabs [role=tab]').forEach(t=>t.addEventListener('click',()=>{$$('.tabs [role=tab]').forEach(x=>{const on=x===t;x.setAttribute('aria-selected',String(on));$('#'+x.getAttribute('aria-controls')).hidden=!on})}));
+$$('.copy').forEach(b=>b.addEventListener('click',()=>{const code=b.closest('.panel').querySelector('code').textContent;
+ (navigator.clipboard?navigator.clipboard.writeText(code):Promise.reject()).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)},()=>{b.textContent='Select and copy';setTimeout(()=>b.textContent='Copy',1800)})}));
+let lastW=0;const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(w===lastW)return;lastW=w;cancelAnimationFrame(paint);paint=requestAnimationFrame(redraw)});ro.observe(document.body);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{cancelAnimationFrame(paint);paint=requestAnimationFrame(redraw)});
+
+syncInputs();
+run(false).then(()=>{if(!reduce)setTimeout(()=>{if(!running&&window.scrollY<400)run(true)},900)});
+}
+</script>
+</body>
+</html>
